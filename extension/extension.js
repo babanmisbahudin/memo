@@ -22,6 +22,7 @@ import { WARNA_KEADAAN, WARNA_LATAR, warnaHue } from './crt.js';
 import { Riwayat } from './riwayatPola.js';
 import { SambutanSistem } from './sambutanSistem.js';
 import { t } from './bahasa.js';
+import { IndikatorSistem } from './indikatorSistem.js';
 import { DETIK_TIDUR, ISENG, ISENG_MAKS_S, ISENG_MIN_S, JARAK_BANGUN, bolehTidur } from './gerakPola.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
@@ -265,6 +266,13 @@ class Island {
 
         this._adopt(Main.panel.statusArea.dateMenu);
         this._adopt(Main.panel.statusArea.quickSettings);
+        try {
+            this._indikator = new IndikatorSistem();
+            this._indikator.pasang();
+        } catch (e) {
+            console.error(`[dynamic-island] indikator kustom: ${e}`);
+            this._indikator = null;
+        }
 
         Main.panel._centerBox.add_child(this._pill);
         Main.panel.add_style_class_name('dynamic-island-panel');
@@ -1013,6 +1021,8 @@ class Island {
         this._signals = [];
 
         Main.panel.remove_style_class_name('dynamic-island-panel');
+        this._indikator?.lepas();
+        this._indikator = null;
         this._restoreAdopted();
         this._lepaskanTema();
         this._hidup?.destroy();

@@ -1618,3 +1618,14 @@
     background-color: #1d2332;
     border-color: #3a4560;
 }
+
+/* Indikator kustom (indikatorSistem.js): tanggal/jam Indonesia + meter baterai. */
+.memo-indikator-jam {
+    font-size: 13px;
+    font-weight: 600;
+    color: inherit;
+}
+
+.memo-indikator-baterai {
+    margin-left: 2px;
+}
