@@ -93,7 +93,9 @@ class MeterBaterai {
 }
 
 export class IndikatorSistem {
-    constructor() {
+    constructor(island = null) {
+        this._island = island;
+        this._alih = [];          // menu bawaan yang open()-nya dialihkan ke panel Memo
         this._aktif = false;
         this._sembunyi = [];      // [actor, idNotifyVisible]
         this._tambahan = [];      // widget yang kita sisipkan
@@ -106,6 +108,11 @@ export class IndikatorSistem {
     pasang() {
         this._aktif = true;
         try {
+            this._alihkanMenu();
+        } catch (e) {
+            console.error(`[dynamic-island] alihkan menu: ${e}`);
+        }
+        try {
             this._pasangJam();
         } catch (e) {
             console.error(`[dynamic-island] indikator jam: ${e}`);
@@ -114,6 +121,33 @@ export class IndikatorSistem {
             this._pasangBaterai();
         } catch (e) {
             console.error(`[dynamic-island] indikator baterai: ${e}`);
+        }
+    }
+
+    // Klik tanggal/jam atau ikon sistem di island membuka tab sistem di panel
+    // Memo, bukan popup bawaan. open() milik instance menu ditimpa; `lepas()`
+    // menghapusnya sehingga open() asli (dari prototipe) berlaku lagi.
+    _alihkanMenu() {
+        if (!this._island?.bukaTab)
+            return;
+        for (const nama of ['dateMenu', 'quickSettings']) {
+            const menu = Main.panel.statusArea[nama]?.menu;
+            if (!menu)
+                continue;
+            // Pengaturan Cepat hanya dialihkan bila kisinya bisa dipindahkan;
+            // kalau tidak, popup bawaan tetap dipakai supaya tidak hilang.
+            if (nama === 'quickSettings' && !(menu._grid ?? menu.box?.get_children?.().find(c => (c.style_class ?? '').includes('quick-settings-grid'))))
+                continue;
+            const asli = menu.open;
+            menu.open = (...args) => {
+                try {
+                    this._island.bukaTab('agenda');
+                } catch (e) {
+                    console.error(`[dynamic-island] buka tab sistem gagal, pakai menu bawaan: ${e}`);
+                    asli.apply(menu, args);
+                }
+            };
+            this._alih.push(menu);
         }
     }
 
@@ -202,6 +236,12 @@ export class IndikatorSistem {
 
     lepas() {
         this._aktif = false;
+        for (const menu of this._alih) {
+            try {
+                delete menu.open;
+            } catch (e) { /* menu sudah dihancurkan */ }
+        }
+        this._alih = [];
         if (this._timerJam) {
             GLib.source_remove(this._timerJam);
             this._timerJam = null;

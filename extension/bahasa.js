@@ -2,6 +2,9 @@ import GLib from 'gi://GLib';
 
 const INGGRIS = {
     beranda: 'home',
+    sistem: 'system',
+    'PENGATURAN CEPAT': 'QUICK SETTINGS',
+    'Pengaturan cepat tidak tersedia.': 'Quick settings are unavailable.',
     agenda: 'inbox',
     NOTIFIKASI: 'NOTIFICATIONS',
     'Tidak ada notifikasi.': 'No notifications.',

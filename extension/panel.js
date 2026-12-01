@@ -383,7 +383,7 @@ export class PanelMemo {
             : new St.Icon({ icon_name: 'system-shutdown-symbolic', icon_size: 16 });
         this._tombolSistem = new St.Button({ style_class: 'memo-sistem', can_focus: true, child: isi,
             y_align: Clutter.ActorAlign.CENTER });
-        this._tombolSistem.connect('clicked', () => this._island.bukaPengaturanCepat());
+        this._tombolSistem.connect('clicked', () => this.pilihTab('agenda'));
         return this._tombolSistem;
     }
 
@@ -392,7 +392,7 @@ export class PanelMemo {
     _bangunAtas() {
         const atas = new St.BoxLayout({ style_class: 'memo-panel-atas', x_expand: true });
         this._tombolTab = {};
-        for (const [id, nama] of [['beranda', 'beranda'], ['riwayat', 'riwayat'], ['chat', 'chat'], ['agenda', 'agenda'], ['target', 'target'], ['pakai', 'pakai'], ['atur', 'atur']]) {
+        for (const [id, nama] of [['beranda', 'beranda'], ['riwayat', 'riwayat'], ['chat', 'chat'], ['agenda', 'sistem'], ['target', 'target'], ['pakai', 'pakai'], ['atur', 'atur']]) {
             const teks = label(nama, 'memo-tab-teks');
             const b = new St.Button({ style_class: 'memo-tab-crt', can_focus: true, child: teks,
                 y_align: Clutter.ActorAlign.CENTER });
@@ -426,6 +426,8 @@ export class PanelMemo {
 
     pilihTab(id) {
         this._tab = id;
+        if (id !== 'agenda')
+            this._lepasSistem();
         if (id === 'beranda' && this._store)
             GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
                 this.segarkan();
@@ -475,6 +477,7 @@ export class PanelMemo {
             this.segarkanAtur();
         } else if (id === 'agenda') {
             this._tandaNotif = null;
+            this._pasangSistem();
             this.segarkanAgenda();
             this._mulaiTimerAgenda();
         }
@@ -1158,6 +1161,16 @@ export class PanelMemo {
     // dibaca langsung dari Main.messageTray, sama seperti yang dipantau island.
     _bangunAgenda() {
         const akar = new St.BoxLayout({ style_class: 'memo-baris-kartu', x_expand: true });
+        // Kiri: Pengaturan Cepat bawaan GNOME (volume, kecerahan, Wi-Fi, Bluetooth, ...)
+        // dipindahkan ke sini selama tab terbuka, lihat _pasangSistem.
+        this._kartuSistem = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kartu-sistem' });
+        this._kartuSistem.add_child(label('PENGATURAN CEPAT', 'memo-label-kelompok'));
+        this._wadahSistem = new St.BoxLayout({ vertical: true });
+        this._kartuSistem.add_child(this._wadahSistem);
+        akar.add_child(this._kartuSistem);
+        // Kanan: kalender di atas, notifikasi laptop di bawah.
+        const kanan = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-kolom-kanan' });
+        kanan.add_child(this._bangunKalender());
         const kiri = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kartu-notif', x_expand: true });
         const kepala = new St.BoxLayout({ style_class: 'memo-baris-tombol', x_expand: true });
         this._judulNotif = label('NOTIFIKASI', 'memo-label-kelompok', { x_expand: true });
@@ -1168,10 +1181,54 @@ export class PanelMemo {
         const gulir = new St.ScrollView({ style_class: 'memo-gulir memo-gulir-notif', x_expand: true, y_expand: true,
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, child: this._daftarNotif });
         kiri.add_child(gulir);
-        akar.add_child(kiri);
-        akar.add_child(this._bangunKalender());
+        kanan.add_child(kiri);
+        akar.add_child(kanan);
         this._tandaNotif = null;
+        this._sistemDipindah = null;
         return { akar };
+    }
+
+    // Cari kisi Pengaturan Cepat bawaan. Dipindahkan utuh (bukan disalin), jadi
+    // semua tombol dan slidernya tetap berfungsi asli.
+    _kisiPengaturanCepat() {
+        const menu = Main.panel.statusArea.quickSettings?.menu;
+        if (!menu)
+            return null;
+        return menu._grid ?? menu.box?.get_children?.().find(c => (c.style_class ?? '').includes('quick-settings-grid')) ?? null;
+    }
+
+    _pasangSistem() {
+        if (this._sistemDipindah || !this._wadahSistem)
+            return;
+        try {
+            const kisi = this._kisiPengaturanCepat();
+            const induk = kisi?.get_parent();
+            if (!kisi || !induk) {
+                this._wadahSistem.add_child(labelBungkus('Pengaturan cepat tidak tersedia.', 'memo-langkah'));
+                return;
+            }
+            const indeks = induk.get_children().indexOf(kisi);
+            induk.remove_child(kisi);
+            this._wadahSistem.add_child(kisi);
+            this._sistemDipindah = { kisi, induk, indeks };
+        } catch (e) {
+            console.error(`[dynamic-island] pasang pengaturan cepat: ${e}`);
+        }
+    }
+
+    // Mengembalikan kisi ke menu bawaan. WAJIB dipanggil sebelum widget panel
+    // dihancurkan, kalau tidak Pengaturan Cepat bawaan ikut hilang.
+    _lepasSistem() {
+        const d = this._sistemDipindah;
+        if (!d)
+            return;
+        this._sistemDipindah = null;
+        try {
+            d.kisi.get_parent()?.remove_child(d.kisi);
+            d.induk.insert_child_at_index(d.kisi, Math.max(0, d.indeks));
+        } catch (e) {
+            console.error(`[dynamic-island] kembalikan pengaturan cepat: ${e}`);
+        }
     }
 
     _notifikasiSistem() {
@@ -1958,6 +2015,7 @@ export class PanelMemo {
             GLib.source_remove(this._timerPengingat);
             this._timerPengingat = null;
         }
+        this._lepasSistem();
         if (this._timerAgenda) {
             GLib.source_remove(this._timerAgenda);
             this._timerAgenda = null;

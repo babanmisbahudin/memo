@@ -267,7 +267,7 @@ class Island {
         this._adopt(Main.panel.statusArea.dateMenu);
         this._adopt(Main.panel.statusArea.quickSettings);
         try {
-            this._indikator = new IndikatorSistem();
+            this._indikator = new IndikatorSistem(this);
             this._indikator.pasang();
         } catch (e) {
             console.error(`[dynamic-island] indikator kustom: ${e}`);
@@ -583,12 +583,20 @@ class Island {
         return jalurRepo('bin', nama);
     }
 
+    // Tanggal/jam dan Pengaturan Cepat dibuka di panel Memo (tab sistem),
+    // bukan lewat popup bawaan GNOME.
+    bukaTab(nama) {
+        if (this.menu && !this.menu.isOpen)
+            this.menu.open();
+        this._panel?.pilihTab(nama);
+    }
+
     bukaKalender() {
-        this._bukaMenuSistem('dateMenu');
+        this.bukaTab('agenda');
     }
 
     bukaPengaturanCepat() {
-        this._bukaMenuSistem('quickSettings');
+        this.bukaTab('agenda');
     }
 
     _adopt(indicator) {

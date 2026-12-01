@@ -1629,3 +1629,26 @@
 .memo-indikator-baterai {
     margin-left: 2px;
 }
+
+/* --- Tahap 7: tab sistem = pengaturan cepat + kalender + notifikasi --- */
+.memo-kartu-sistem {
+    min-width: 392px;
+    padding: 14px;
+    spacing: 10px;
+    min-height: 0;
+}
+
+.memo-kartu-kalender {
+    min-width: 0;
+    max-width: 900px;
+}
+
+.memo-gulir-notif {
+    max-height: 200px;
+}
+
+/* Kisi bawaan di dalam kartu Memo: tanpa latar ganda. */
+.memo-kartu-sistem .quick-settings-grid {
+    background-color: transparent;
+    padding: 0;
+}
