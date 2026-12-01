@@ -134,10 +134,6 @@ export class IndikatorSistem {
             const menu = Main.panel.statusArea[nama]?.menu;
             if (!menu)
                 continue;
-            // Pengaturan Cepat hanya dialihkan bila kisinya bisa dipindahkan;
-            // kalau tidak, popup bawaan tetap dipakai supaya tidak hilang.
-            if (nama === 'quickSettings' && !(menu._grid ?? menu.box?.get_children?.().find(c => (c.style_class ?? '').includes('quick-settings-grid'))))
-                continue;
             const asli = menu.open;
             menu.open = (...args) => {
                 try {

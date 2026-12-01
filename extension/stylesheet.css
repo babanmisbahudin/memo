@@ -1679,3 +1679,49 @@
     color: #06130d;
     border-color: #2bb87a;
 }
+
+/* --- Tahap 9: kontrol sistem buatan Memo (ubin sakelar) --- */
+.memo-ubin {
+    background-color: #181d2a;
+    border: 1px solid #232a3b;
+    border-radius: 16px;
+    padding: 9px 12px;
+    min-height: 40px;
+    color: #eaeef8;
+    transition-duration: 150ms;
+}
+
+.memo-ubin:hover,
+.memo-ubin:focus {
+    background-color: #1d2332;
+    border-color: #3a4560;
+}
+
+.memo-ubin:checked {
+    background-color: #3fd68a;
+    border-color: #3fd68a;
+    color: #06130d;
+}
+
+.memo-ubin:checked:hover,
+.memo-ubin:checked:focus {
+    background-color: #5fe3a2;
+}
+
+.memo-ubin-isi {
+    spacing: 10px;
+}
+
+.memo-ubin-judul {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.memo-ubin-sub {
+    font-size: 11px;
+    color: #8a94ab;
+}
+
+.memo-ubin:checked .memo-ubin-sub {
+    color: rgba(6, 19, 13, 0.72);
+}

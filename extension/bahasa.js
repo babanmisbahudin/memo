@@ -2,6 +2,18 @@ import GLib from 'gi://GLib';
 
 const INGGRIS = {
     beranda: 'home',
+    'Cahaya malam': 'Night light',
+    'Mode gelap': 'Dark style',
+    'Jangan ganggu': 'Do not disturb',
+    'Mode pesawat': 'Airplane mode',
+    'Mode daya': 'Power mode',
+    'Lampu keyboard': 'Keyboard light',
+    'tangkap layar': 'screenshot',
+    pengaturan: 'settings',
+    kunci: 'lock',
+    jaringan: 'network',
+    audio: 'audio',
+    RESTART: 'RESTART',
     DAYA: 'POWER',
     suspend: 'suspend',
     restart: 'restart',

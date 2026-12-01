@@ -423,8 +423,6 @@ export class PanelMemo {
 
     pilihTab(id) {
         this._tab = id;
-        if (id !== 'agenda')
-            this._lepasSistem();
         if (id === 'beranda' && this._store)
             GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
                 this.segarkan();
@@ -474,7 +472,6 @@ export class PanelMemo {
             this.segarkanAtur();
         } else if (id === 'agenda') {
             this._tandaNotif = null;
-            this._pasangSistem();
             this.segarkanAgenda();
             this._mulaiTimerAgenda();
         }
@@ -1158,22 +1155,9 @@ export class PanelMemo {
     // dibaca langsung dari Main.messageTray, sama seperti yang dipantau island.
     _bangunAgenda() {
         const akar = new St.BoxLayout({ style_class: 'memo-baris-kartu', x_expand: true });
-        // Kiri: Pengaturan Cepat bawaan GNOME (volume, kecerahan, Wi-Fi, Bluetooth, ...)
-        // dipindahkan ke sini selama tab terbuka, lihat _pasangSistem.
+        // Kiri: kontrol sistem buatan Memo (volume, kecerahan, Wi-Fi, Bluetooth, restart, daya).
         this._kartuSistem = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kartu-sistem' });
-        this._kartuSistem.add_child(label('PENGATURAN CEPAT', 'memo-label-kelompok'));
-        this._wadahSistem = new St.BoxLayout({ vertical: true });
-        this._kartuSistem.add_child(this._wadahSistem);
-        // Menu daya bawaan (restart, matikan, ...) adalah popup terpisah yang tidak ikut
-        // pindah, jadi tombolnya dibuat sendiri. Restart/matikan/keluar memunculkan
-        // dialog konfirmasi GNOME (SessionManager), bukan langsung dijalankan.
-        this._kartuSistem.add_child(label('DAYA', 'memo-label-kelompok'));
-        const daya = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
-        for (const [nama, ikon, jenis] of [['suspend', 'weather-clear-night-symbolic', 'suspend'],
-            ['restart', 'system-reboot-symbolic', 'restart'], ['matikan', 'system-shutdown-symbolic', 'matikan'],
-            ['keluar', 'system-log-out-symbolic', 'keluar']])
-            daya.add_child(tombol(nama, 'memo-btn-gelap', () => this._aksiDaya(jenis), { ikon }));
-        this._kartuSistem.add_child(daya);
+        this._bangunKontrol(this._kartuSistem);
         akar.add_child(this._kartuSistem);
         // Kanan: kalender di atas, notifikasi laptop di bawah.
         const kanan = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-kolom-kanan' });
@@ -1191,7 +1175,6 @@ export class PanelMemo {
         kanan.add_child(kiri);
         akar.add_child(kanan);
         this._tandaNotif = null;
-        this._sistemDipindah = null;
         return { akar };
     }
 
@@ -1225,50 +1208,249 @@ export class PanelMemo {
         }
     }
 
-    // Cari kisi Pengaturan Cepat bawaan. Dipindahkan utuh (bukan disalin), jadi
-    // semua tombol dan slidernya tetap berfungsi asli.
-    _kisiPengaturanCepat() {
-        const menu = Main.panel.statusArea.quickSettings?.menu;
-        if (!menu)
-            return null;
-        return menu._grid ?? menu.box?.get_children?.().find(c => (c.style_class ?? '').includes('quick-settings-grid')) ?? null;
+    // --- Kontrol sistem buatan Memo -------------------------------------------
+    // Menggantikan kisi Pengaturan Cepat bawaan GNOME (yang tingginya tidak bisa
+    // diatur dan terpotong di layar). Semuanya memakai alat standar sistem:
+    // nmcli, rfkill, bluetoothctl, wpctl, powerprofilesctl, gsettings, dan D-Bus.
+    _jalankan(perintah, selesai = null) {
+        try {
+            const p = Gio.Subprocess.new(['bash', '-c', perintah],
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+            p.communicate_utf8_async(null, null, (proc, res) => {
+                try {
+                    const [, keluar] = proc.communicate_utf8_finish(res);
+                    selesai?.(keluar ?? '');
+                } catch (e) {
+                    console.error(`[dynamic-island] perintah gagal: ${e}`);
+                }
+            });
+        } catch (e) {
+            console.error(`[dynamic-island] tidak bisa menjalankan perintah: ${e}`);
+        }
     }
 
-    _pasangSistem() {
-        if (this._sistemDipindah || !this._wadahSistem)
-            return;
-        try {
-            const kisi = this._kisiPengaturanCepat();
-            const induk = kisi?.get_parent();
-            if (!kisi || !induk) {
-                this._wadahSistem.add_child(labelBungkus('Pengaturan cepat tidak tersedia.', 'memo-langkah'));
+    _bangunKontrol(kartu) {
+        const kon = this._kon = { ubin: {}, wifi: '', bt: '', pp: '', kbd: 0, sibuk: false, terakhirGeser: 0,
+            setel: false, vol: null, ter: null, mute: false, bl: null, ikonVol: null, tungguVol: 0, tungguTer: 0 };
+        kartu.add_child(label('PENGATURAN CEPAT', 'memo-label-kelompok'));
+
+        // Aksi cepat.
+        const aksi = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        aksi.add_child(tombol('tangkap layar', 'memo-btn-gelap', () => {
+            this._island.menu.close();
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
+                try {
+                    Main.screenshotUI.open();
+                } catch (e) {
+                    console.error(`[dynamic-island] tangkap layar: ${e}`);
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+        }, { ikon: 'camera-photo-symbolic' }));
+        aksi.add_child(tombol('pengaturan', 'memo-btn-gelap', () => {
+            this._island.menu.close();
+            this._jalankan('gnome-control-center');
+        }, { ikon: 'preferences-system-symbolic' }));
+        aksi.add_child(tombol('kunci', 'memo-btn-gelap', () => {
+            this._island.menu.close();
+            Gio.DBus.session.call('org.gnome.ScreenSaver', '/org/gnome/ScreenSaver', 'org.gnome.ScreenSaver',
+                'Lock', null, null, Gio.DBusCallFlags.NONE, -1, null, null);
+        }, { ikon: 'system-lock-screen-symbolic' }));
+        kartu.add_child(aksi);
+
+        // Slider volume dan kecerahan.
+        const barisSlider = (ikonNama, ikonKlik) => {
+            const baris = new St.BoxLayout({ style_class: 'memo-sifat-baris', x_expand: true });
+            const ikon = new St.Icon({ icon_name: ikonNama, icon_size: 18, y_align: Clutter.ActorAlign.CENTER });
+            const b = new St.Button({ style_class: 'memo-bulat', can_focus: true, child: ikon, y_align: Clutter.ActorAlign.CENTER });
+            if (ikonKlik)
+                b.connect('clicked', ikonKlik);
+            const slider = new Slider(0.5);
+            slider.add_style_class_name('memo-slider');
+            slider.x_expand = true;
+            slider.y_align = Clutter.ActorAlign.CENTER;
+            baris.add_child(b);
+            baris.add_child(slider);
+            kartu.add_child(baris);
+            return { slider, ikon };
+        };
+        const v = barisSlider('audio-volume-high-symbolic', () => this._jalankan('wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle', () => this._segarkanKontrol(true)));
+        kon.vol = v.slider;
+        kon.ikonVol = v.ikon;
+        kon.vol.connect('notify::value', () => {
+            if (kon.setel)
                 return;
-            }
-            const indeks = induk.get_children().indexOf(kisi);
-            induk.remove_child(kisi);
-            // Tinggi alami saja: kalau melar, kisi menyisakan ruang kosong di tengah.
-            kisi.y_expand = false;
-            kisi.y_align = Clutter.ActorAlign.START;
-            this._wadahSistem.add_child(kisi);
-            this._sistemDipindah = { kisi, induk, indeks };
-        } catch (e) {
-            console.error(`[dynamic-island] pasang pengaturan cepat: ${e}`);
-        }
+            kon.terakhirGeser = Date.now();
+            if (kon.tungguVol)
+                GLib.source_remove(kon.tungguVol);
+            kon.tungguVol = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
+                kon.tungguVol = 0;
+                this._jalankan(`wpctl set-volume @DEFAULT_AUDIO_SINK@ ${kon.vol.value.toFixed(2)}`);
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+        const c = barisSlider('display-brightness-symbolic', null);
+        kon.ter = c.slider;
+        kon.ter.connect('notify::value', () => {
+            if (kon.setel || !kon.bl)
+                return;
+            kon.terakhirGeser = Date.now();
+            if (kon.tungguTer)
+                GLib.source_remove(kon.tungguTer);
+            kon.tungguTer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
+                kon.tungguTer = 0;
+                const nilai = Math.max(Math.round(kon.bl.maks * 0.05), Math.round(kon.bl.maks * kon.ter.value));
+                Gio.DBus.system.call('org.freedesktop.login1', '/org/freedesktop/login1/session/auto',
+                    'org.freedesktop.login1.Session', 'SetBrightness', new GLib.Variant('(ssu)', ['backlight', kon.bl.nama, nilai]),
+                    null, Gio.DBusCallFlags.NONE, -1, null, null);
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+
+        // Ubin sakelar, dua kolom.
+        const ubin = (id, judul, ikon, klik) => {
+            const isi = new St.BoxLayout({ style_class: 'memo-ubin-isi', y_align: Clutter.ActorAlign.CENTER });
+            isi.add_child(new St.Icon({ icon_name: ikon, icon_size: 18, y_align: Clutter.ActorAlign.CENTER }));
+            const kolom = new St.BoxLayout({ vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER });
+            kolom.add_child(new St.Label({ text: t(judul), style_class: 'memo-ubin-judul' }));
+            const sub = new St.Label({ text: '', style_class: 'memo-ubin-sub' });
+            sub.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            kolom.add_child(sub);
+            isi.add_child(kolom);
+            const b = new St.Button({ style_class: 'memo-ubin', can_focus: true, x_expand: true, child: isi });
+            b.connect('clicked', klik);
+            kon.ubin[id] = { b, sub };
+            return b;
+        };
+        const warna = new Gio.Settings({ schema_id: 'org.gnome.settings-daemon.plugins.color' });
+        const tampil = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+        const notif = new Gio.Settings({ schema_id: 'org.gnome.desktop.notifications' });
+        const segar = () => this._segarkanKontrol(true);
+        const daftar = [
+            ['wifi', 'Wi-Fi', 'network-wireless-symbolic', () =>
+                this._jalankan(`nmcli radio wifi ${kon.wifi === 'enabled' ? 'off' : 'on'}`, segar)],
+            ['bt', 'Bluetooth', 'bluetooth-active-symbolic', () =>
+                this._jalankan(kon.bt === 'yes' ? 'rfkill unblock bluetooth; sleep 1; bluetoothctl power on' : 'rfkill block bluetooth', segar)],
+            ['malam', 'Cahaya malam', 'night-light-symbolic', () => {
+                warna.set_boolean('night-light-enabled', !warna.get_boolean('night-light-enabled'));
+                segar();
+            }],
+            ['gelap', 'Mode gelap', 'weather-clear-night-symbolic', () => {
+                tampil.set_string('color-scheme', tampil.get_string('color-scheme') === 'prefer-dark' ? 'default' : 'prefer-dark');
+                segar();
+            }],
+            ['dnd', 'Jangan ganggu', 'notifications-disabled-symbolic', () => {
+                notif.set_boolean('show-banners', !notif.get_boolean('show-banners'));
+                segar();
+            }],
+            ['pesawat', 'Mode pesawat', 'airplane-mode-symbolic', () =>
+                this._jalankan(kon.wifi === 'disabled' && kon.bt === 'yes' ? 'rfkill unblock all' : 'rfkill block all', segar)],
+            ['daya', 'Mode daya', 'power-profile-balanced-symbolic', () => {
+                const urut = ['balanced', 'performance', 'power-saver'];
+                const berikut = urut[(urut.indexOf(kon.pp) + 1) % urut.length];
+                this._jalankan(`powerprofilesctl set ${berikut}`, segar);
+            }],
+            ['kbd', 'Lampu keyboard', 'keyboard-brightness-symbolic', () =>
+                this._jalankan(`gdbus call --session --dest org.gnome.SettingsDaemon.Power --object-path /org/gnome/SettingsDaemon/Power --method org.freedesktop.DBus.Properties.Set org.gnome.SettingsDaemon.Power.Keyboard Brightness "<int32 ${kon.kbd > 0 ? 0 : 100}>"`, segar)],
+        ];
+        const kisi = new St.Widget({ x_expand: true,
+            layout_manager: new Clutter.GridLayout({ column_homogeneous: true, column_spacing: 8, row_spacing: 8 }) });
+        daftar.forEach(([id, judul, ikon, klik], i) =>
+            kisi.layout_manager.attach(ubin(id, judul, ikon, klik), i % 2, Math.floor(i / 2), 1, 1));
+        kartu.add_child(kisi);
+        this._kon.settings = { warna, tampil, notif };
+
+        // Restart layanan: dua baris, supaya muat di kartu.
+        kartu.add_child(label('RESTART', 'memo-label-kelompok'));
+        const rs = (nama, skrip) => tombol(nama, 'memo-btn-gelap', () => this._jalankan(skrip, segar), { ikon: 'view-refresh-symbolic' });
+        const rs1 = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        rs1.add_child(rs('wifi', 'nmcli radio wifi off; sleep 2; nmcli radio wifi on'));
+        rs1.add_child(rs('bluetooth', 'rfkill block bluetooth; sleep 1; rfkill unblock bluetooth; sleep 2; bluetoothctl power on'));
+        kartu.add_child(rs1);
+        const rs2 = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        rs2.add_child(rs('jaringan', 'nmcli networking off; sleep 2; nmcli networking on'));
+        rs2.add_child(rs('audio', 'systemctl --user restart wireplumber pipewire pipewire-pulse'));
+        kartu.add_child(rs2);
+
+        // Daya sistem: dialog konfirmasi GNOME yang muncul, bukan langsung dijalankan.
+        kartu.add_child(label('DAYA', 'memo-label-kelompok'));
+        const daya = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        for (const [nama, ikon, jenis] of [['suspend', 'weather-clear-night-symbolic', 'suspend'],
+            ['restart', 'system-reboot-symbolic', 'restart'], ['matikan', 'system-shutdown-symbolic', 'matikan'],
+            ['keluar', 'system-log-out-symbolic', 'keluar']])
+            daya.add_child(tombol(nama, 'memo-btn-gelap', () => this._aksiDaya(jenis), { ikon }));
+        kartu.add_child(daya);
     }
 
-    // Mengembalikan kisi ke menu bawaan. WAJIB dipanggil sebelum widget panel
-    // dihancurkan, kalau tidak Pengaturan Cepat bawaan ikut hilang.
-    _lepasSistem() {
-        const d = this._sistemDipindah;
-        if (!d)
+    // Baca keadaan sistem lewat satu perintah, lalu perbarui ubin dan slider.
+    _segarkanKontrol(paksa = false) {
+        const kon = this._kon;
+        if (!kon || kon.sibuk || this._tab !== 'agenda')
             return;
-        this._sistemDipindah = null;
-        try {
-            d.kisi.get_parent()?.remove_child(d.kisi);
-            d.induk.insert_child_at_index(d.kisi, Math.max(0, d.indeks));
-        } catch (e) {
-            console.error(`[dynamic-island] kembalikan pengaturan cepat: ${e}`);
-        }
+        kon.sibuk = true;
+        const skrip = [
+            'echo "wifi=$(nmcli radio wifi 2>/dev/null)"',
+            'echo "ssid=$(nmcli -t -f ACTIVE,SSID dev wifi list --rescan no 2>/dev/null | grep \'^yes\' | head -1 | cut -d: -f2-)"',
+            'echo "bt=$(rfkill list bluetooth 2>/dev/null | grep -m1 \'Soft blocked\' | awk \'{print $3}\')"',
+            'echo "pp=$(powerprofilesctl get 2>/dev/null)"',
+            'echo "vol=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)"',
+            'echo "kbd=$(gdbus call --session --dest org.gnome.SettingsDaemon.Power --object-path /org/gnome/SettingsDaemon/Power --method org.freedesktop.DBus.Properties.Get org.gnome.SettingsDaemon.Power.Keyboard Brightness 2>/dev/null)"',
+            'echo "bl=$(ls /sys/class/backlight 2>/dev/null | head -1)"',
+            'echo "bri=$(cat /sys/class/backlight/*/brightness 2>/dev/null | head -1)"',
+            'echo "bmax=$(cat /sys/class/backlight/*/max_brightness 2>/dev/null | head -1)"',
+        ].join('; ');
+        this._jalankan(skrip, keluar => {
+            kon.sibuk = false;
+            if (!this._kon)
+                return;
+            const d = {};
+            for (const baris of keluar.split('\n')) {
+                const m = baris.match(/^(\w+)=(.*)$/);
+                if (m)
+                    d[m[1]] = m[2].trim();
+            }
+            kon.wifi = d.wifi ?? '';
+            kon.bt = d.bt ?? '';
+            kon.pp = d.pp ?? '';
+            kon.kbd = parseInt((d.kbd ?? '').match(/-?\d+/)?.[0] ?? '0', 10) || 0;
+            const aktif = (id, nyala, sub) => {
+                const u = kon.ubin[id];
+                if (!u)
+                    return;
+                if (nyala)
+                    u.b.add_style_pseudo_class('checked');
+                else
+                    u.b.remove_style_pseudo_class('checked');
+                if (sub !== undefined)
+                    u.sub.text = sub;
+            };
+            aktif('wifi', kon.wifi === 'enabled', kon.wifi === 'enabled' ? (d.ssid || t('mati')) : t('mati'));
+            aktif('bt', kon.bt === 'no', kon.bt === 'no' ? t('nyala') : t('mati'));
+            aktif('pesawat', kon.wifi === 'disabled' && kon.bt === 'yes', kon.wifi === 'disabled' && kon.bt === 'yes' ? t('nyala') : t('mati'));
+            aktif('daya', kon.pp !== 'balanced' && kon.pp !== '', kon.pp);
+            aktif('kbd', kon.kbd > 0, kon.kbd > 0 ? t('nyala') : t('mati'));
+            const s = kon.settings;
+            if (s) {
+                aktif('malam', s.warna.get_boolean('night-light-enabled'), s.warna.get_boolean('night-light-enabled') ? t('nyala') : t('mati'));
+                aktif('gelap', s.tampil.get_string('color-scheme') === 'prefer-dark', s.tampil.get_string('color-scheme') === 'prefer-dark' ? t('nyala') : t('mati'));
+                aktif('dnd', !s.notif.get_boolean('show-banners'), !s.notif.get_boolean('show-banners') ? t('nyala') : t('mati'));
+            }
+            // Slider: jangan menimpa nilai saat pengguna sedang menggeser.
+            if (Date.now() - kon.terakhirGeser > 1500) {
+                kon.setel = true;
+                const vol = parseFloat((d.vol ?? '').match(/[\d.]+/)?.[0] ?? '');
+                kon.mute = /MUTED/.test(d.vol ?? '');
+                if (Number.isFinite(vol))
+                    kon.vol.value = Math.max(0, Math.min(1, vol));
+                kon.ikonVol.icon_name = kon.mute ? 'audio-volume-muted-symbolic' : 'audio-volume-high-symbolic';
+                const bri = parseInt(d.bri, 10), maks = parseInt(d.bmax, 10);
+                if (d.bl && bri >= 0 && maks > 0) {
+                    kon.bl = { nama: d.bl, maks };
+                    kon.ter.value = Math.max(0, Math.min(1, bri / maks));
+                }
+                kon.setel = false;
+            }
+        });
     }
 
     _notifikasiSistem() {
@@ -1295,6 +1477,7 @@ export class PanelMemo {
     segarkanAgenda() {
         if (!this._daftarNotif || this._tab !== 'agenda')
             return;
+        this._segarkanKontrol();
         const daftar = this._notifikasiSistem();
         const tanda = daftar.map(({ n }) => `${n.title}|${n.body}|${n.datetime?.to_unix?.()}`).join('\n');
         this._judulNotif.text = `${t('NOTIFIKASI')} · ${daftar.length}`;
@@ -2055,7 +2238,6 @@ export class PanelMemo {
             GLib.source_remove(this._timerPengingat);
             this._timerPengingat = null;
         }
-        this._lepasSistem();
         if (this._timerAgenda) {
             GLib.source_remove(this._timerAgenda);
             this._timerAgenda = null;
