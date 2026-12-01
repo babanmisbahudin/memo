@@ -1,5 +1,6 @@
-/* Island Memo gaya layar mini CRT: menempel di tepi atas layar, sudut bawah
-   bertangga piksel (digambar crt.js); membesar jadi panel 640 px saat dibuka. */
+/* Island Memo gaya "Dynamic Island" lembut: menempel di tepi atas layar,
+   sudut bawah membulat (digambar crt.js); membesar jadi panel 640 px saat
+   dibuka. */
 
 #panel.dynamic-island-panel {
     background-color: transparent;
@@ -73,9 +74,9 @@
     border: none;
     border-radius: 0 0 30px 30px;
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
-    padding: 6px 14px 14px 14px;
-    min-width: 612px;
-    max-width: 612px;
+    padding: 6px 16px 16px 16px;
+    min-width: 840px;
+    max-width: 840px;
 }
 
 .memo-panel-item,
@@ -160,7 +161,7 @@
 }
 
 .memo-panel-status {
-    color: rgba(255, 255, 255, 0.45);
+    color: rgba(140, 148, 168, 0.85);
     font-size: 13px;
     padding: 0 10px;
 }
@@ -172,8 +173,9 @@
 }
 
 .memo-kartu {
-    background-color: #16171b;
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: #0a0d16;
+    border: 1px solid rgba(236, 239, 247, 0.08);
+    transition-duration: 150ms;
     border-radius: 22px;
     padding: 14px 18px 14px 10px;
     spacing: 12px;
@@ -182,19 +184,19 @@
 
 .memo-kartu-izin {
     background-gradient-direction: vertical;
-    background-gradient-start: #16171b;
+    background-gradient-start: #0a0d16;
     background-gradient-end: #2b2214;
 }
 
 .memo-kartu-selesai {
     background-gradient-direction: vertical;
-    background-gradient-start: #16171b;
+    background-gradient-start: #0a0d16;
     background-gradient-end: #10281c;
 }
 
 .memo-kartu-chat {
     background-gradient-direction: vertical;
-    background-gradient-start: #16171b;
+    background-gradient-start: #0a0d16;
     background-gradient-end: #1d1a36;
 }
 
@@ -240,13 +242,13 @@
 .memo-judul-nama {
     font-weight: 700;
     font-size: 15px;
-    color: #ffffff;
+    color: #eceff7;
     max-width: 200px;
 }
 
 .memo-judul-sekunder {
     font-size: 13px;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgba(140, 148, 168, 0.85);
     max-width: 200px;
 }
 
@@ -255,25 +257,25 @@
 }
 
 .memo-ikon-langkah {
-    color: rgba(255, 255, 255, 0.38);
+    color: rgba(140, 148, 168, 0.65);
 }
 
 .memo-langkah {
     font-size: 13px;
-    color: rgba(255, 255, 255, 0.42);
+    color: rgba(140, 148, 168, 0.85);
     max-width: 380px;
 }
 
 .memo-langkah-kini,
 .memo-baris-langkah.memo-langkah-kini .memo-ikon-langkah {
-    color: rgba(255, 255, 255, 0.9);
+    color: #eceff7;
 }
 
 .memo-perintah {
     font-family: monospace;
     font-size: 13px;
-    color: #ffffff;
-    background-color: rgba(255, 255, 255, 0.07);
+    color: #eceff7;
+    background-color: rgba(236, 239, 247, 0.08);
     border-radius: 10px;
     padding: 8px 12px;
     max-width: 400px;
@@ -282,7 +284,7 @@
 .memo-kalimat-besar {
     font-size: 17px;
     font-weight: 700;
-    color: #ffffff;
+    color: #eceff7;
     max-width: 400px;
 }
 
@@ -316,13 +318,14 @@
 }
 
 .memo-btn-gelap {
-    background-color: rgba(255, 255, 255, 0.09);
-    color: #ffffff;
+    background-color: rgba(236, 239, 247, 0.10);
+    transition-duration: 150ms;
+    color: #eceff7;
 }
 
 .memo-btn-gelap:hover,
 .memo-btn-gelap:focus {
-    background-color: rgba(255, 255, 255, 0.16);
+    background-color: rgba(236, 239, 247, 0.18);
 }
 
 .memo-btn-terang {
@@ -333,6 +336,20 @@
 .memo-btn-terang:hover,
 .memo-btn-terang:focus {
     background-color: #ffffff;
+}
+
+.memo-btn-aksen {
+    background-color: #b8f5c0;
+    color: #102b16;
+    border: 1px solid #74d882;
+}
+
+.memo-btn-aksen:hover,
+.memo-btn-aksen:focus,
+.memo-btn-aksen:active {
+    background-color: #d5ffda;
+    border-color: #9aeea4;
+    color: #102b16;
 }
 
 .memo-tombol-isi {
@@ -385,7 +402,7 @@
 
 .memo-baris-tautan:hover,
 .memo-baris-tautan:focus {
-    background-color: rgba(255, 255, 255, 0.06);
+    background-color: rgba(236, 239, 247, 0.07);
 }
 
 /* --- Chat --- */
@@ -401,7 +418,7 @@
 .memo-gelembung-siapa {
     font-size: 12px;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgba(140, 148, 168, 0.85);
     min-width: 44px;
 }
 
@@ -410,13 +427,13 @@
 
 .memo-gelembung-teks {
     font-size: 13px;
-    color: rgba(255, 255, 255, 0.86);
+    color: rgba(236, 239, 247, 0.92);
     max-width: 400px;
 }
 
 .memo-chat-masuk {
     spacing: 6px;
-    background-color: rgba(255, 255, 255, 0.07);
+    background-color: rgba(236, 239, 247, 0.08);
     border-radius: 18px;
     padding: 4px 4px 4px 14px;
 }
@@ -427,23 +444,24 @@
     background-color: transparent;
     border: none;
     box-shadow: none;
-    color: #ffffff;
+    color: #eceff7;
     font-size: 14px;
     padding: 6px 0;
-    caret-color: #ffffff;
+    caret-color: #eceff7;
 }
 
 .memo-bulat {
     width: 32px;
     height: 32px;
     border-radius: 16px;
-    background-color: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
+    background-color: rgba(236, 239, 247, 0.10);
+    transition-duration: 150ms;
+    color: #eceff7;
 }
 
 .memo-bulat:hover,
 .memo-bulat:focus {
-    background-color: rgba(255, 255, 255, 0.18);
+    background-color: rgba(236, 239, 247, 0.20);
 }
 
 .memo-bulat-terang {
@@ -463,9 +481,20 @@
     padding: 6px 8px;
 }
 
+.memo-avatar-pengaturan {
+    spacing: 7px;
+    min-width: 340px;
+}
+
+.memo-avatar-keterangan {
+    color: rgba(140, 148, 168, 0.9);
+    font-size: 12px;
+    max-width: 340px;
+}
+
 .memo-bagian-judul {
     font-size: 13px;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgba(140, 148, 168, 0.85);
     min-width: 84px;
 }
 
@@ -478,17 +507,17 @@
     height: 22px;
     border-radius: 11px;
     border: 2px solid transparent;
-    background-color: rgba(255, 255, 255, 0.12);
-    color: #ffffff;
+    background-color: rgba(236, 239, 247, 0.13);
+    color: #eceff7;
 }
 
 .memo-baju:hover,
 .memo-baju:focus {
-    border-color: rgba(255, 255, 255, 0.5);
+    border-color: rgba(236, 239, 247, 0.55);
 }
 
 .memo-baju:checked {
-    border-color: #ffffff;
+    border-color: #eceff7;
 }
 
 /* Slider sifat Memo hidup di tab Pengaturan. */
@@ -501,7 +530,7 @@
 }
 
 .memo-sifat-ujung {
-    color: rgba(255, 255, 255, 0.6);
+    color: rgba(140, 148, 168, 0.85);
     font-size: 12px;
     min-width: 64px;
 }
@@ -510,62 +539,16 @@
     min-width: 220px;
 }
 
-/* === Gaya layar mini CRT (docs/superpowers/specs/2026-10-18-island-crt-design.md)
-   Latar panel digambar LatarCrt (widgetCrt.js); kartu, tab, dan tombol jadi
-   kotak retro bersudut siku dengan garis tepi fosfor tipis. Aturan di sini
-   sengaja menimpa aturan lama di atas. */
+/* === Gaya "Dynamic Island" lembut: pil & panel bersudut membulat, kartu
+   kaca gelap, pendar warna keadaan lembut di tepi. Lebar panel 840 px. */
 
 .popup-menu-boxpointer.memo-menu .popup-menu-content {
-    background-color: transparent;
-    border-radius: 0;
-    box-shadow: none;
-    padding: 0;
-    min-width: 640px;
-    max-width: 640px;
+    min-width: 840px;
+    max-width: 840px;
 }
 
 .memo-panel {
-    padding: 6px 14px 20px 14px;
-}
-
-.memo-kartu,
-.memo-kartu-izin,
-.memo-kartu-selesai,
-.memo-kartu-chat {
-    background-gradient-direction: none;
-    background-color: rgba(10, 18, 12, 0.85);
-    border: 1px solid rgba(126, 231, 135, 0.16);
-    border-radius: 0;
-    min-height: 0;
-}
-
-.memo-kartu-izin {
-    background-color: rgba(26, 20, 6, 0.85);
-    border-color: rgba(240, 180, 41, 0.45);
-}
-
-.memo-kartu-selesai {
-    border-color: rgba(63, 185, 80, 0.45);
-}
-
-.memo-tab,
-.memo-jam,
-.memo-sistem,
-.memo-pill,
-.memo-baris-tautan {
-    border-radius: 0;
-}
-
-.memo-identitas {
-    spacing: 6px;
-}
-
-.memo-entri-nama {
-    width: 180px;
-}
-
-.memo-pilihan:checked {
-    border: 1px solid #ffffff;
+    padding: 6px 16px 20px 16px;
 }
 
 .memo-wizard {
@@ -574,59 +557,30 @@
 
 .memo-label-kecil {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.78);
+    color: rgba(236, 239, 247, 0.78);
 }
 
 .memo-label-siapa {
     font-weight: 700;
-    color: #ffffff;
+    color: #eceff7;
 }
 
 .memo-tab-crt {
     height: 28px;
     padding: 0 5px;
-    border-radius: 0;
+    border-radius: 14px;
     border: 1px solid transparent;
+    transition-duration: 150ms;
 }
 
 .memo-tab-crt:hover,
 .memo-tab-crt:focus {
-    background-color: rgba(126, 231, 135, 0.06);
+    background-color: rgba(236, 239, 247, 0.09);
 }
 
 .memo-tab-crt:checked {
-    background-color: rgba(126, 231, 135, 0.08);
-    border-color: rgba(126, 231, 135, 0.35);
-}
-
-.memo-btn {
-    border-radius: 0;
-    border: 1px solid rgba(207, 233, 211, 0.22);
-    font-family: monospace;
-    font-size: 12px;
-    padding: 5px 10px;
-}
-
-.memo-btn-gelap {
-    background-color: rgba(12, 26, 15, 0.9);
-    color: #cfe9d3;
-}
-
-.memo-btn-gelap:hover,
-.memo-btn-gelap:focus {
-    background-color: rgba(30, 60, 36, 0.9);
-}
-
-.memo-btn-terang {
-    background-color: #b8f5c0;
-    color: #050608;
-}
-
-.memo-perintah {
-    border-radius: 0;
-    background-color: #000000;
-    border: 1px solid rgba(240, 180, 41, 0.3);
-    color: #ffe3a3;
+    background-color: rgba(236, 239, 247, 0.14);
+    border-color: rgba(236, 239, 247, 0.22);
 }
 
 .memo-beranda,
@@ -635,15 +589,16 @@
 }
 
 .memo-kotak-memo {
-    min-width: 230px;
-    max-width: 230px;
+    min-width: 260px;
+    max-width: 260px;
     padding: 10px;
     spacing: 6px;
 }
 
 .memo-wadah-wajah {
-    background-color: #000000;
-    border: 1px solid rgba(126, 231, 135, 0.16);
+    background-color: rgba(236, 239, 247, 0.05);
+    border: 1px solid rgba(236, 239, 247, 0.10);
+    border-radius: 16px;
     padding: 2px 0;
 }
 
@@ -656,16 +611,16 @@
 }
 
 .memo-pintas {
-    border: 1px solid rgba(126, 231, 135, 0.16);
-    background-color: rgba(10, 18, 12, 0.85);
-    border-radius: 0;
+    border: 1px solid rgba(236, 239, 247, 0.09);
+    background-color: rgba(236, 239, 247, 0.05);
+    border-radius: 16px;
     padding: 8px 4px;
 }
 
 .memo-pintas:hover,
 .memo-pintas:focus {
-    background-color: rgba(30, 60, 36, 0.9);
-    border-color: rgba(126, 231, 135, 0.4);
+    background-color: rgba(236, 239, 247, 0.12);
+    border-color: rgba(236, 239, 247, 0.22);
 }
 
 .memo-pintas-isi {
@@ -673,12 +628,11 @@
 }
 
 .memo-pintas-nama {
-    font-family: monospace;
-    font-size: 10px;
-    color: rgba(207, 233, 211, 0.85);
+    font-size: 11px;
+    color: rgba(236, 239, 247, 0.80);
 }
 
-/* Tab Riwayat & Chat gaya CRT. */
+/* Tab Riwayat & Chat. */
 .memo-tab-isi {
     spacing: 8px;
 }
@@ -689,8 +643,8 @@
 }
 
 .memo-chip:checked {
-    background-color: rgba(126, 231, 135, 0.14);
-    border-color: rgba(126, 231, 135, 0.45);
+    background-color: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.3);
 }
 
 .memo-gulir-riwayat {
@@ -708,24 +662,24 @@
 .memo-baris-riwayat {
     spacing: 8px;
     padding: 6px 4px;
-    border-bottom: 1px solid rgba(126, 231, 135, 0.08);
+    border-bottom: 1px solid rgba(236, 239, 247, 0.08);
 }
 
 .memo-riwayat-jam {
-    font-family: monospace;
     font-size: 11px;
-    color: rgba(143, 181, 150, 0.8);
+    color: rgba(140, 148, 168, 0.85);
     min-width: 40px;
 }
 
 .memo-riwayat-titik {
     width: 10px;
     height: 10px;
+    border-radius: 5px;
 }
 
 .memo-riwayat-teks {
     font-size: 13px;
-    color: #d9f0dc;
+    color: rgba(236, 239, 247, 0.92);
 }
 
 .memo-riwayat {
@@ -736,13 +690,14 @@
 .memo-gelembung {
     spacing: 3px;
     padding: 8px 10px;
-    border: 1px solid rgba(126, 231, 135, 0.18);
-    background-color: rgba(11, 22, 14, 0.9);
+    border: 1px solid rgba(236, 239, 247, 0.09);
+    background-color: rgba(236, 239, 247, 0.045);
+    border-radius: 16px;
 }
 
 .memo-gelembung-kamu {
     border-color: rgba(140, 188, 255, 0.3);
-    background-color: rgba(19, 32, 43, 0.9);
+    background-color: rgba(40, 90, 180, 0.14);
 }
 
 .memo-gelembung-galat {
@@ -751,23 +706,12 @@
 
 .memo-gelembung-teks {
     font-size: 13px;
-    color: #e2f3e5;
+    color: rgba(236, 239, 247, 0.92);
     max-width: 440px;
 }
 
-.memo-chat-entri {
-    border-radius: 0;
-    border: 1px solid rgba(126, 231, 135, 0.3);
-    background-color: #000000;
-    color: #e2f3e5;
-}
-
-.memo-bulat {
-    border-radius: 0;
-}
-
 /* Baris atas panel: tab huruf piksel + jam + ikon sistem + suara harus muat
-   dalam 612 px tanpa memotong jam. */
+   dalam 640 px tanpa memotong jam. */
 .memo-jam {
     padding: 0 6px;
 }
@@ -779,16 +723,804 @@
 /* --- Studio Memo (popup rupa saat lahir) ------------------------------ */
 .memo-studio-dialog .modal-dialog-content-box { padding: 0; }
 .memo-studio {
-    background-color: #050608;
-    border: 2px solid #2c5a36;
-    padding: 14px;
+    background-color: #16171b;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 26px;
+    padding: 18px;
     spacing: 10px;
-    font-family: monospace;
 }
-.memo-studio-judul { color: #b8f5c0; font-weight: 700; font-size: 16px; }
+.memo-studio-judul { color: #ffffff; font-weight: 700; font-size: 16px; }
 .memo-studio-isi { spacing: 14px; }
-.memo-studio-pratinjau { border: 1px solid #2c5a36; }
+.memo-studio-pratinjau { border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px; }
 .memo-studio-kanan { spacing: 8px; min-width: 360px; }
 .memo-studio-tab { spacing: 6px; min-height: 96px; }
-.memo-studio-label { min-width: 70px; }
+.memo-studio-label { min-width: 70px; color: rgba(255, 255, 255, 0.6); }
 .memo-studio-nilai { color: #ffffff; min-width: 170px; text-align: center; }
+
+/* --- Tema terang: warna teks & ikon gelap bila latar putih --- */
+.dynamic-island-pill.memo-latar-terang .dynamic-island-icon {
+    color: #111111;
+}
+
+.dynamic-island-pill.memo-latar-terang .dynamic-island-label {
+    color: #111111;
+}
+
+.dynamic-island-pill.memo-latar-terang .dynamic-island-normal StLabel,
+.dynamic-island-pill.memo-latar-terang .dynamic-island-normal StIcon,
+.dynamic-island-pill.memo-latar-terang .dynamic-island-normal .clock,
+.dynamic-island-pill.memo-latar-terang .dynamic-island-normal * {
+    color: #111111;
+}
+
+.memo-panel-terang .memo-kartu {
+    background-color: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.memo-panel-terang .memo-judul-nama,
+.memo-panel-terang .memo-jam-teks,
+.memo-panel-terang .memo-sistem,
+.memo-panel-terang .memo-kalimat-besar {
+    color: #111111;
+}
+
+.memo-panel-terang .memo-judul-sekunder,
+.memo-panel-terang .memo-langkah,
+.memo-panel-terang .memo-panel-status {
+    color: rgba(0, 0, 0, 0.6);
+}
+
+.memo-panel-terang .memo-tab {
+    color: rgba(0, 0, 0, 0.55);
+}
+
+.memo-panel-terang .memo-tab:hover,
+.memo-panel-terang .memo-tab:focus {
+    background-color: rgba(0, 0, 0, 0.08);
+    color: #111111;
+}
+
+.memo-panel-terang .memo-tab:checked {
+    background-color: rgba(0, 0, 0, 0.14);
+    color: #111111;
+}
+
+.memo-panel-terang .memo-btn-gelap {
+    background-color: rgba(0, 0, 0, 0.08);
+    color: #111111;
+    border-color: rgba(0, 0, 0, 0.2);
+}
+
+.memo-panel-terang .memo-btn-terang {
+    background-color: #111111;
+    color: #ffffff;
+}
+
+.memo-panel-terang .memo-btn-aksen {
+    background-color: #ccebd2;
+    border-color: #16803c;
+    color: #12351e;
+}
+
+.memo-panel-terang .memo-btn-aksen:hover,
+.memo-panel-terang .memo-btn-aksen:focus,
+.memo-panel-terang .memo-btn-aksen:active {
+    background-color: #b8dfc0;
+    border-color: #11632f;
+    color: #102b16;
+}
+
+.memo-panel-terang .memo-avatar-keterangan {
+    color: rgba(0, 0, 0, 0.7);
+}
+
+.memo-panel-terang .memo-chat-entri {
+    background-color: #ffffff;
+    border-color: rgba(0, 0, 0, 0.25);
+    color: #111111;
+}
+
+.memo-panel-terang .memo-wadah-wajah {
+    background-color: #f0f0f3;
+    border-color: rgba(0, 0, 0, 0.15);
+}
+
+.memo-panel-terang .memo-pintas {
+    background-color: rgba(255, 255, 255, 0.88);
+    border-color: rgba(0, 0, 0, 0.12);
+}
+
+.memo-panel-terang .memo-pintas-nama {
+    color: #111111;
+}
+
+.memo-panel-terang .memo-label-kecil,
+.memo-panel-terang .memo-bagian-judul,
+.memo-panel-terang .memo-sifat-ujung,
+.memo-panel-terang .memo-pill-teks,
+.memo-panel-terang .memo-riwayat-teks,
+.memo-panel-terang .memo-riwayat-jam,
+.memo-panel-terang .memo-gelembung-teks,
+.memo-panel-terang .memo-gelembung-siapa {
+    color: #202124;
+}
+
+.memo-panel-terang .memo-gelembung-memo .memo-gelembung-siapa {
+    color: #16803c;
+}
+
+.memo-panel-terang .memo-gelembung-galat .memo-gelembung-siapa {
+    color: #c62828;
+}
+
+.memo-panel-terang .memo-gelembung {
+    background-color: rgba(0, 0, 0, 0.04);
+    border-color: rgba(0, 0, 0, 0.12);
+}
+
+.memo-panel-terang .memo-gelembung-kamu {
+    background-color: rgba(40, 100, 220, 0.08);
+    border-color: rgba(40, 100, 220, 0.2);
+}
+
+.memo-panel-terang .memo-gelembung-galat {
+    background-color: rgba(198, 40, 40, 0.06);
+    border-color: rgba(198, 40, 40, 0.2);
+}
+
+.memo-panel-terang .memo-chat-masuk {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+.memo-panel-terang .memo-perintah {
+    background-color: rgba(0, 0, 0, 0.06);
+    border-color: rgba(0, 0, 0, 0.16);
+    color: #40300d;
+}
+
+.memo-panel-terang .memo-kabar {
+    color: #145b85;
+}
+
+.memo-panel-terang .memo-tambah {
+    color: #16803c;
+}
+
+.memo-panel-terang .memo-kurang {
+    color: #c62828;
+}
+
+.memo-panel-terang .memo-ikon-langkah {
+    color: rgba(0, 0, 0, 0.45);
+}
+
+.memo-panel-terang .memo-langkah-kini,
+.memo-panel-terang .memo-baris-langkah.memo-langkah-kini .memo-ikon-langkah {
+    color: #202124;
+}
+
+.memo-panel-terang .memo-chip,
+.memo-panel-terang .memo-tab-crt,
+.memo-panel-terang .memo-baju {
+    color: #202124;
+}
+
+.memo-panel-terang .memo-btn:focus,
+.memo-panel-terang .memo-btn:active {
+    background-color: #e2f2e5;
+    border-color: #16803c;
+    color: #12351e;
+}
+
+.memo-panel-terang .memo-btn:checked,
+.memo-panel-terang .memo-chip:checked {
+    background-color: #ccebd2;
+    border-color: #16803c;
+    color: #12351e;
+}
+
+.memo-panel-terang .memo-tab-crt:checked {
+    background-color: #ccebd2;
+    border-color: #16803c;
+    color: #12351e;
+}
+
+.memo-panel-terang .memo-baju:checked {
+    background-color: #ccebd2;
+    border-color: #16803c;
+    color: #12351e;
+}
+
+.memo-panel-terang .memo-bulat:not(.memo-bulat-terang) {
+    background-color: rgba(0, 0, 0, 0.08);
+    color: #202124;
+}
+
+
+/* --- Redesain tampilan penuh (bukan piksel): teks tab, label kelompok,
+   tombol aktif dengan aksen gradasi, dan meter kebutuhan halus. Palet
+   diadaptasi dari referensi rama2555.github.io/nusa (lihat catatan di
+   ~/ai-lokal/pengetahuan/desain-referensi-nusa.md): #0a0d16 panel,
+   #eceff7 teks utama, #8c94a8/rgba(140,148,168,*) teks redup,
+   cyan->indigo untuk elemen yang disorot. St (GNOME Shell 50.1) tidak
+   mendukung gradasi 3 warna atau var(), jadi dipakai 2 titik saja. */
+
+.memo-tab-teks {
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(236, 239, 247, 0.55);
+    transition-duration: 150ms;
+}
+
+.memo-tab-crt:hover .memo-tab-teks,
+.memo-tab-crt:focus .memo-tab-teks,
+.memo-tab-crt:checked .memo-tab-teks {
+    color: #eceff7;
+}
+
+.memo-label-kelompok {
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(140, 148, 168, 0.75);
+    padding: 4px 4px 0 4px;
+}
+
+/* Tombol sakelar saat aktif (jalan: on / ai: on): aksen gradasi 2 titik
+   cyan->indigo, bukan hijau (#3fb950 tetap khusus makna "berhasil/aman"
+   di kartu izin, tidak dipakai di sini). */
+.memo-btn-aktif {
+    background-gradient-direction: horizontal;
+    background-gradient-start: #19b8ff;
+    background-gradient-end: #2d5bff;
+    color: #ffffff;
+    transition-duration: 200ms;
+}
+
+.memo-btn-aktif:hover,
+.memo-btn-aktif:focus {
+    background-gradient-start: #3cc6ff;
+    background-gradient-end: #4d74ff;
+}
+
+/* Meter kebutuhan (lapar/kotor/energi/bosan) — bar halus, bukan blok piksel. */
+.memo-bar-trek {
+    border-radius: 4px;
+    background-color: rgba(236, 239, 247, 0.08);
+}
+
+.memo-bar-isi {
+    border-radius: 4px;
+}
+
+.memo-panel-terang .memo-tab-teks {
+    color: rgba(0, 0, 0, 0.55);
+}
+
+.memo-panel-terang .memo-tab-crt:hover .memo-tab-teks,
+.memo-panel-terang .memo-tab-crt:focus .memo-tab-teks,
+.memo-panel-terang .memo-tab-crt:checked .memo-tab-teks {
+    color: #111111;
+}
+
+.memo-panel-terang .memo-label-kelompok {
+    color: rgba(0, 0, 0, 0.55);
+}
+
+.memo-panel-terang .memo-bar-trek {
+    background-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Chat: header (judul, bersihkan, layar penuh) dan mode layar penuh */
+.memo-chat-header {
+    spacing: 8px;
+    padding: 0 0 4px 0;
+}
+
+.memo-chat-judul {
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(236, 239, 247, 0.92);
+}
+
+.memo-chat-penuh .memo-gelembung-teks {
+    max-width: 900px;
+}
+
+.memo-chat-penuh .memo-gulir-chat {
+    border-radius: 12px;
+}
+
+/* Target: kebiasaan dan journey (tab target), gaya mengikuti desain Jam & Kebiasaan */
+.memo-target-daftar {
+    spacing: 6px;
+}
+
+.memo-target-baris {
+    spacing: 8px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    background-color: rgba(236, 239, 247, 0.045);
+    border: 1px solid rgba(236, 239, 247, 0.08);
+}
+
+.memo-target-nama {
+    font-size: 13px;
+    color: rgba(236, 239, 247, 0.92);
+}
+
+.memo-target-titik {
+    font-size: 11px;
+    color: #3fb950;
+}
+
+.memo-target-streak {
+    font-size: 11px;
+    color: #d29922;
+}
+
+.memo-target-kartu {
+    spacing: 4px;
+    padding: 10px;
+    border-radius: 16px;
+    background-color: rgba(236, 239, 247, 0.045);
+    border: 1px solid rgba(236, 239, 247, 0.08);
+}
+
+.memo-target-fokus {
+    border-color: rgba(63, 185, 80, 0.45);
+    background-color: rgba(63, 185, 80, 0.08);
+}
+
+/* =====================================================================
+   Redesain bento (2026-12-01). Blok ini menimpa gaya di atasnya dan
+   sengaja diletakkan paling akhir: untuk mengembalikan tampilan lama,
+   hapus blok ini (atau pakai cadangan di ~/Projects/memo-redesain/cadangan).
+   Hanya properti yang didukung St (GNOME Shell 50): tanpa var(), tanpa
+   gradasi 3 warna, tanpa text-transform. Aksen sakelar aktif
+   (.memo-btn-aktif) sengaja tidak diubah.
+   Palet: kartu #131722, garis #232a3b, teks #eaeef8, redup #8a94ab,
+   hijau #3fd68a, kuning #ffb454, merah #ff6b6b, biru #6ea8ff.
+   ===================================================================== */
+
+.memo-panel {
+    spacing: 14px;
+}
+
+/* Kartu: lebih lapang, sudut 20, garis halus. */
+.memo-kartu {
+    background-color: #131722;
+    border: 1px solid #232a3b;
+    border-radius: 20px;
+    padding: 16px;
+    spacing: 14px;
+}
+
+.memo-kartu-izin {
+    background-gradient-direction: vertical;
+    background-gradient-start: #2b2214;
+    background-gradient-end: #131722;
+    border-color: #4a3a1c;
+}
+
+.memo-kartu-selesai {
+    background-gradient-direction: vertical;
+    background-gradient-start: #123324;
+    background-gradient-end: #131722;
+    border-color: #1f4a38;
+}
+
+.memo-kartu-chat {
+    background-gradient-direction: vertical;
+    background-gradient-start: #1d1a36;
+    background-gradient-end: #131722;
+    border-color: #2f2a55;
+}
+
+.memo-kartu-pill {
+    padding: 14px;
+}
+
+/* Panggung Memo. */
+.memo-wadah-wajah {
+    background-gradient-direction: vertical;
+    background-gradient-start: #10141d;
+    background-gradient-end: #0d1119;
+    border: 1px solid #232a3b;
+    border-radius: 16px;
+    padding: 0;
+}
+
+/* Tab: pil terang untuk yang aktif. */
+.memo-tab-crt {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 16px;
+    border: 1px solid transparent;
+}
+
+.memo-tab-crt:hover,
+.memo-tab-crt:focus {
+    background-color: rgba(234, 238, 248, 0.08);
+}
+
+.memo-tab-crt:checked {
+    background-color: #eaeef8;
+    border-color: #eaeef8;
+}
+
+.memo-tab-teks {
+    color: #8a94ab;
+}
+
+.memo-tab-crt:hover .memo-tab-teks,
+.memo-tab-crt:focus .memo-tab-teks {
+    color: #eaeef8;
+}
+
+.memo-tab-crt:checked .memo-tab-teks {
+    color: #0c0f16;
+}
+
+/* Tombol: sudut 14, garis halus, ikon di kiri teks. */
+.memo-btn {
+    border-radius: 14px;
+    padding: 8px 14px;
+}
+
+.memo-btn-gelap {
+    background-color: #181d2a;
+    border: 1px solid #232a3b;
+    color: #eaeef8;
+}
+
+.memo-btn-gelap:hover,
+.memo-btn-gelap:focus {
+    background-color: #1d2332;
+    border-color: #3a4560;
+}
+
+.memo-btn-terang {
+    background-color: #eaeef8;
+    color: #0c0f16;
+}
+
+.memo-btn-terang:hover,
+.memo-btn-terang:focus {
+    background-color: #ffffff;
+}
+
+.memo-tombol-isi {
+    spacing: 8px;
+}
+
+/* Label kelompok (kontrol, rawat, ...): kecil, tegas, redup. */
+.memo-label-kelompok {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #8a94ab;
+    padding: 6px 2px 0 2px;
+}
+
+.memo-label-kecil {
+    color: #8a94ab;
+}
+
+/* Meter kebutuhan: kapsul 8 px; warna isi diatur panel.js menurut tingkat. */
+.memo-bar-trek {
+    border-radius: 999px;
+    background-color: #222839;
+}
+
+.memo-bar-isi {
+    border-radius: 999px;
+}
+
+/* Pintasan: ubin besar. */
+.memo-pintasan {
+    spacing: 12px;
+}
+
+.memo-pintas {
+    background-color: #131722;
+    border: 1px solid #232a3b;
+    border-radius: 18px;
+    padding: 12px 6px;
+}
+
+.memo-pintas:hover,
+.memo-pintas:focus {
+    background-color: #181d2a;
+    border-color: #3a4560;
+}
+
+.memo-pintas-nama {
+    font-size: 12px;
+    font-weight: 600;
+    color: #eaeef8;
+}
+
+/* Lencana perubahan kode: kapsul berwarna. */
+.memo-tambah {
+    color: #3fd68a;
+    background-color: #12301f;
+    border-radius: 999px;
+    padding: 1px 9px;
+}
+
+.memo-kurang {
+    color: #ff6b6b;
+    background-color: #33171a;
+    border-radius: 999px;
+    padding: 1px 9px;
+}
+
+/* Chip penyaring (riwayat) dan tab kecil. */
+.memo-chip {
+    padding: 5px 12px;
+    font-size: 12px;
+    border-radius: 999px;
+    border: 1px solid #232a3b;
+}
+
+.memo-chip:checked {
+    background-color: #eaeef8;
+    border-color: #eaeef8;
+    color: #0c0f16;
+}
+
+/* Chat: gelembung bulat, kotak isi berbingkai. */
+.memo-gelembung {
+    border: 1px solid #232a3b;
+    background-color: #181d2a;
+    border-radius: 18px;
+    padding: 10px 14px;
+}
+
+.memo-gelembung-kamu {
+    border-color: #3fd68a;
+    background-color: #3fd68a;
+}
+
+.memo-gelembung-kamu .memo-gelembung-teks,
+.memo-gelembung-kamu .memo-gelembung-siapa {
+    color: #06130d;
+}
+
+.memo-gelembung-galat {
+    border-color: #ff6b6b;
+}
+
+.memo-chat-masuk {
+    background-color: #181d2a;
+    border: 1px solid #232a3b;
+    border-radius: 18px;
+    padding: 4px 4px 4px 14px;
+}
+
+.memo-bulat {
+    background-color: #181d2a;
+    border: 1px solid #232a3b;
+}
+
+.memo-bulat:hover,
+.memo-bulat:focus {
+    background-color: #1d2332;
+    border-color: #3a4560;
+}
+
+.memo-bulat-terang {
+    background-color: #eaeef8;
+    color: #0c0f16;
+}
+
+/* Riwayat dan target: baris lebih lega. */
+.memo-baris-riwayat {
+    padding: 8px 0;
+}
+
+.memo-target-kartu {
+    background-color: #131722;
+    border: 1px solid #232a3b;
+    border-radius: 16px;
+}
+
+.memo-target-fokus {
+    border-color: #3fd68a;
+}
+
+/* Pengaturan: slider kapsul hijau. */
+.memo-slider {
+    -slider-height: 6px;
+    -slider-background-color: #222839;
+    -slider-active-background-color: #3fd68a;
+    -slider-border-width: 0px;
+    -slider-handle-radius: 9px;
+    color: #eaeef8;
+}
+
+.memo-sifat-ujung {
+    color: #8a94ab;
+}
+
+.memo-bagian-judul {
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #8a94ab;
+}
+
+/* --- Beranda bento, tahap 2: panggung lebar, kartu kebutuhan dan aksi --- */
+.memo-kotak-memo {
+    min-width: 330px;
+    max-width: 330px;
+    padding: 14px;
+    spacing: 10px;
+}
+
+.memo-kartu-kebutuhan {
+    spacing: 22px;
+    padding: 16px 20px;
+    min-height: 0;
+}
+
+.memo-kolom-batang {
+    spacing: 10px;
+}
+
+.memo-baris-batang {
+    spacing: 8px;
+}
+
+.memo-kolom-cincin {
+    spacing: 4px;
+    padding-left: 18px;
+}
+
+.memo-kartu-aksi {
+    spacing: 8px;
+    min-height: 0;
+}
+
+.memo-kartu-aksi .memo-baris-tombol {
+    spacing: 8px;
+}
+
+/* --- Tahap 3: kartu angka riwayat, kartu kelompok target, pengaturan 2 kartu --- */
+.memo-kartu-stat {
+    spacing: 2px;
+    padding: 12px 16px;
+    min-height: 0;
+}
+
+.memo-stat-angka {
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.memo-kartu-kolom {
+    spacing: 8px;
+    padding: 14px 16px;
+    min-height: 0;
+}
+
+.memo-kartu-kolom .memo-target-daftar {
+    spacing: 4px;
+}
+
+/* --- Tahap 4: tab agenda (notifikasi laptop + kalender) --- */
+.memo-kartu-notif {
+    spacing: 10px;
+    padding: 16px;
+    min-height: 0;
+}
+
+.memo-gulir-notif {
+    max-height: 420px;
+}
+
+.memo-daftar-notif {
+    spacing: 8px;
+    padding-right: 6px;
+}
+
+.memo-notif {
+    spacing: 10px;
+    background-color: #181d2a;
+    border: 1px solid #232a3b;
+    border-radius: 16px;
+    padding: 10px 10px 10px 12px;
+}
+
+.memo-notif-buka {
+    border-radius: 12px;
+}
+
+.memo-notif-buka:hover,
+.memo-notif-buka:focus {
+    background-color: rgba(234, 238, 248, 0.05);
+}
+
+.memo-notif-teks {
+    spacing: 2px;
+}
+
+.memo-notif-judul {
+    font-size: 14px;
+    font-weight: 700;
+    color: #eaeef8;
+}
+
+.memo-notif-isi {
+    font-size: 13px;
+    color: rgba(234, 238, 248, 0.78);
+}
+
+.memo-notif-meta {
+    font-size: 11px;
+    color: #8a94ab;
+}
+
+.memo-kartu-kalender {
+    min-width: 316px;
+    max-width: 316px;
+    spacing: 10px;
+    padding: 16px;
+    min-height: 0;
+}
+
+.memo-kal-bulan {
+    font-size: 15px;
+    font-weight: 700;
+    color: #eaeef8;
+}
+
+.memo-kal-grid {
+    padding: 4px 0;
+}
+
+.memo-kal-judul-hari {
+    font-size: 11px;
+    font-weight: 700;
+    color: #8a94ab;
+}
+
+.memo-kal-hari {
+    width: 36px;
+    height: 32px;
+    border-radius: 16px;
+    text-align: center;
+    font-size: 13px;
+    color: #eaeef8;
+}
+
+.memo-kal-hari-lain {
+    color: rgba(138, 148, 171, 0.45);
+}
+
+.memo-kal-hari-ini {
+    background-color: #3fd68a;
+    color: #06130d;
+    font-weight: 700;
+}
+
+/* --- Tahap 5: penyesuaian lebar (pengaturan kini dua kartu setengah lebar) --- */
+.memo-bagian {
+    spacing: 6px;
+}
+
+.memo-bagian-judul {
+    min-width: 0;
+}
+
+.memo-slider {
+    min-width: 150px;
+}
+
+.memo-sifat-ujung {
+    min-width: 56px;
+}
+
+.memo-tab-crt {
+    padding: 0 12px;
+}

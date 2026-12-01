@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "memo-mcp-server"
+version = "1.0.0"
+description = "Model Context Protocol (MCP) server for the Memo GNOME extension project — token-efficient project access."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "Memo project" }]
+
+[project.scripts]
+memo-mcp = "mcp_server_memo:main"
+
+[tool.setuptools]
+packages = ["mcp_server_memo"]
+include-package-data = true

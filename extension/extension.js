@@ -14,13 +14,14 @@ import { AgenStore, tickerSesi } from './agenStore.js';
 import { MemoShortcuts } from './shortcut.js';
 import { MemoHidup } from './hidup/memoHidup.js';
 import { StudioMemo } from './studioDialog.js';
-import { OUTFITS, PanelMemo, avatarPiksel } from './panel.js';
+import { PanelMemo, avatarPiksel } from './panel.js';
 import { Gerak } from './gerak.js';
 import { jalurRepo } from './jalur.js';
 import { LabelPiksel, LatarCrt } from './widgetCrt.js';
 import { WARNA_KEADAAN, WARNA_LATAR, warnaHue } from './crt.js';
 import { Riwayat } from './riwayatPola.js';
 import { SambutanSistem } from './sambutanSistem.js';
+import { t } from './bahasa.js';
 import { DETIK_TIDUR, ISENG, ISENG_MAKS_S, ISENG_MIN_S, JARAK_BANGUN, bolehTidur } from './gerakPola.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
@@ -90,7 +91,7 @@ class Island {
                 this._riwayat = Riwayat.dariJson(JSON.parse(new TextDecoder().decode(isi)));
         } catch (e) { /* belum ada riwayat */ }
         this._riwayatId = null;
-        this._tintHue = 120;
+        this._tintHue = null;
         this._tintGlow = 0;
         this._eventIsi = null;
         this._izinTampil = null;
@@ -117,7 +118,7 @@ class Island {
             x_align: Clutter.ActorAlign.CENTER,
             reactive: true,
         });
-        this._latar = new LatarCrt({ bawah: 4, s: 2 });
+        this._latar = new LatarCrt({ bawah: 20, kilap: true });
         this._pill.add_child(this._latar.actor);
         this._isiPill = new St.BoxLayout({ style_class: 'dynamic-island-isi', y_align: Clutter.ActorAlign.FILL });
         this._pill.add_child(this._isiPill);
@@ -134,7 +135,7 @@ class Island {
         // Gerak tubuh ala Mochi; amplitudo kecil supaya tidak keluar top bar.
         this._gerak = new Gerak(this._face.actor, { amplitudo: 0.45, arahPartikel: 1, blokPartikel: 2 });
         
-        // --- Panel Memo ala Coucou (island membesar jadi panel hitam) ---
+        // --- Panel Memo (island membesar jadi panel hitam) ---
         this.menu = new PopupMenu.PopupMenu(this._pill, 0.5, St.Side.TOP);
         this.menu.actor.add_style_class_name('memo-menu');
         Main.uiGroup.add_child(this.menu.actor);
@@ -158,7 +159,7 @@ class Island {
             const huruf = ev.get_key_unicode();
             const pengubah = ev.get_state() & (Clutter.ModifierType.CONTROL_MASK |
                 Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SUPER_MASK);
-            if (!huruf || !/\S/.test(huruf) || pengubah || this._panel._tab === 'chat')
+            if (!huruf || !/\S/.test(huruf) || pengubah || ['chat', 'ceklist'].includes(this._panel._tab))
                 return Clutter.EVENT_PROPAGATE;
             this._panel.pilihTab('chat');
             this._panel._chat.entri.clutter_text.insert_text(huruf, -1);
@@ -169,8 +170,8 @@ class Island {
             if (open) {
                 // Panel dibuka dari mana pun -> Memo pulang dulu ke island.
                 this._hidup?.pulang();
-                // Seperti Coucou: panel naik menutupi strip island, jadi
-                // baris teratas langsung tab + kontrol, bukan jam/notifikasi.
+                // Panel naik menutupi strip island, jadi baris teratas
+                // langsung tab + kontrol, bukan jam/notifikasi.
                 this.menu.actor.set_style(`-boxpointer-gap: ${-Math.round(this._pill.height)}px;`);
                 this._pill.add_style_class_name('memo-terbuka');
                 this._panel.segarkan(this._agen);
@@ -191,19 +192,17 @@ class Island {
             }
         });
 
-        this.pilihWardrobe(this.wardrobeAktif(), false);
-        this.pilihLatar(this.latarAktif(), false);
+        // pilihLatar dipanggil setelah _label dibuat (di bawah).
         // Memo hidup di desktop (extension/hidup/): keluar dari island untuk
         // jalan-jalan bila dinyalakan di Pengaturan.
         try {
             this._hidup = new MemoHidup(this);
-            this._hidup.setTint(this._tintHue ?? 120, this._tintGlow ?? 0);
         } catch (e) {
             console.error(`[dynamic-island] memo hidup: ${e}`);
         }
 
         this._face.onClick = () => {
-            // Coucou: tiga tepukan cepat bikin Mochi pusing.
+            // Tiga tepukan cepat bikin Mochi pusing.
             const kini = Date.now();
             this._klik = [...this._klik.filter(t => kini - t < 1700), kini];
             if (this._klik.length >= 3) {
@@ -260,6 +259,9 @@ class Island {
         this._isiPill.add_child(this._mini);
 
         this._face.setBlinkingEnabled(true);
+
+        this.pilihLatar(this.latarAktif(), false);
+        this._pantauTema();
 
         this._adopt(Main.panel.statusArea.dateMenu);
         this._adopt(Main.panel.statusArea.quickSettings);
@@ -344,7 +346,7 @@ class Island {
             this._hidup?.pulang();
             this.gerak('kaget', { partikel: 'tanya' });
         } else if (emote === 'lompat') {
-            // Coucou finished: lompat, lalu berguling, sambil menebar bintang.
+            // Agen selesai: Memo melompat, lalu berguling sambil menebar bintang.
             this.gerak('lompat', { partikel: 'bintang', jumlah: 5 });
             this.gerak('putar', { antre: true });
         } else if (emote === 'geleng') {
@@ -383,7 +385,7 @@ class Island {
     jawabIzin(keputusan) {
         const izin = this._agen?.izin[0];
         if (!izin) {
-            this.trigger('dialog-information-symbolic', 'Tidak ada izin menunggu', 2000);
+            this.trigger('dialog-information-symbolic', t('Tidak ada izin menunggu'), 2000);
             return;
         }
         if (!this._agen.jawab(izin.id, keputusan))
@@ -392,7 +394,7 @@ class Island {
             this.gerak('geleng', { partikel: 'tidak' });
         else
             this.gerak('angguk', { partikel: 'ok', jumlah: keputusan === 'always' ? 2 : 1 });
-        const kata = { allow: 'Diizinkan', deny: 'Ditolak', always: 'Selalu diizinkan' }[keputusan];
+        const kata = t({ allow: 'Diizinkan', deny: 'Ditolak', always: 'Selalu diizinkan' }[keputusan]);
         this.catat({ jenis: 'agen', judul: `${kata}: ${izin.agen} · ${izin.proyek || izin.agen}`, isi: izin.aksi,
             warna: keputusan === 'deny' ? '#f85149' : '#3fb950' });
         this.trigger(keputusan === 'deny' ? 'action-unavailable-symbolic' : 'emblem-ok-symbolic',
@@ -401,60 +403,53 @@ class Island {
             this.menu.close();
     }
 
-    // Warna latar island & panel (Atur → Warna island), ~/.config/memo/island.json.
-    latarAktif() {
+    // Warna latar island otomatis ikut tema desktop (terang/gelap).
+    _desktopTerang() {
         try {
-            const [ok, c] = GLib.file_get_contents(GLib.get_user_config_dir() + '/memo/island.json');
-            if (ok) {
-                const d = JSON.parse(new TextDecoder().decode(c));
-                if (d?.latar in WARNA_LATAR)
-                    return d.latar;
-            }
-        } catch (e) { /* bawaan */ }
-        return 'hitam';
+            const s = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+            return s.get_string('color-scheme') === 'prefer-light';
+        } catch (_e) {
+            return false;
+        }
+    }
+
+    latarAktif() {
+        return this._desktopTerang() ? 'putih' : 'hitam';
     }
 
     pilihLatar(id, simpan = true) {
         if (!(id in WARNA_LATAR))
             return;
-        if (simpan) {
-            try {
-                GLib.mkdir_with_parents(GLib.get_user_config_dir() + '/memo', 0o700);
-                tulisBerkas(GLib.get_user_config_dir() + '/memo/island.json', JSON.stringify({ latar: id }));
-            } catch (e) {
-                console.error(`[dynamic-island] simpan warna island: ${e}`);
-            }
-        }
         this._latarId = id;
-        this._latar.setLatar(WARNA_LATAR[id]);
-        this._panel?.setLatar(WARNA_LATAR[id]);
-    }
-
-    wardrobeAktif() {
-        try {
-            const [ok, c] = GLib.file_get_contents(GLib.get_user_config_dir() + '/memo/wardrobe.json');
-            if (ok) {
-                const d = JSON.parse(new TextDecoder().decode(c));
-                if (typeof d?.outfit === 'string')
-                    return d.outfit;
-            }
-        } catch (e) { /* bawaan */ }
-        return 'musiman';
-    }
-
-    pilihWardrobe(pilihan, simpan = true) {
-        if (simpan) {
-            try {
-                GLib.mkdir_with_parents(GLib.get_user_config_dir() + '/memo', 0o700);
-                tulisBerkas(GLib.get_user_config_dir() + '/memo/wardrobe.json', JSON.stringify({ outfit: pilihan }));
-            } catch (e) {
-                console.error(`[dynamic-island] simpan wardrobe: ${e}`);
-            }
+        const rgb = WARNA_LATAR[id];
+        const terang = rgb[0] + rgb[1] + rgb[2] > 384;
+        this._latar.setLatar(rgb);
+        this._panel?.setLatar(rgb);
+        this._face?.setLightMode(terang);
+        if (terang) {
+            this._pill.add_style_class_name('memo-latar-terang');
+            this._label?.setWarna([20, 20, 25]);
+        } else {
+            this._pill.remove_style_class_name('memo-latar-terang');
+            this._label?.setWarna([255, 255, 255]);
         }
-        const MUSIMAN = { 1: 'emas', 2: 'sakura', 6: 'laut', 7: 'laut', 8: 'laut', 9: 'senja', 10: 'senja', 11: 'senja', 12: 'natal' };
-        const id = pilihan === 'musiman' ? MUSIMAN[new Date().getMonth() + 1] ?? 'klasik' : pilihan;
-        const o = OUTFITS.find(x => x[0] === id) ?? OUTFITS[1];
-        this.setTint(o[2] === null ? 120 : o[2], o[3]);
+    }
+
+    _pantauTema() {
+        try {
+            this._temaSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+            this._temaId = this._temaSettings.connect('changed::color-scheme', () => {
+                this.pilihLatar(this.latarAktif(), false);
+            });
+        } catch (_e) { /* fallback tanpa pantau */ }
+    }
+
+    _lepaskanTema() {
+        if (this._temaId && this._temaSettings) {
+            this._temaSettings.disconnect(this._temaId);
+            this._temaId = 0;
+        }
+        this._temaSettings = null;
     }
 
     get hidup() {
@@ -486,13 +481,18 @@ class Island {
         this.gerak('sapa', { diam: true });
     }
 
-    // Studio Memo (wizard lahir): popup rupa ala layar karakter game.
-    bukaStudio() {
+    // Studio Memo: wizard lahir atau editor avatar.
+    bukaStudio(edit = false) {
         const h = this._hidup;
-        if (!h || !h.hayat.perluNama)
+        if (!h || (!edit && !h.hayat.perluNama))
             return null;
         this.menu.close();
-        this._studio = new StudioMemo({ hayat: h.hayat, onSimpan: ident => h.lahirkan(ident) });
+        this._studio = new StudioMemo({ hayat: h.hayat, onSimpan: ident => {
+            if (h.hayat.perluNama)
+                h.lahirkan(ident);
+            else
+                h.ubahIdentitas(ident);
+        } });
         this._studio.dialog.connect('destroy', () => {
             this._studio = null;
         });
@@ -770,7 +770,7 @@ class Island {
 
     // Warna & gerak layar CRT island menurut keadaan: izin menunggu (kuning,
     // berdenyut) > galat (merah) > agen bekerja (biru, garis menyapu) > diam
-    // (rona wardrobe, statis — tanpa timer).
+    // (rona diam, statis — tanpa timer).
     _segarkanLatar() {
         if (!this._latar || !this._label || this._hancur)
             return;
@@ -1014,6 +1014,7 @@ class Island {
 
         Main.panel.remove_style_class_name('dynamic-island-panel');
         this._restoreAdopted();
+        this._lepaskanTema();
         this._hidup?.destroy();
         this._hidup = null;
         if (this._riwayatId) {
@@ -1050,7 +1051,7 @@ class NotificationSource {
             if (notification.urgency !== MessageTray.Urgency.CRITICAL)
                 notification.acknowledged = true;
             const title = notification.title || source.title || 'Notifikasi';
-            this._island.trigger('preferences-system-notifications-symbolic', title, 3500);
+            this._island.trigger('preferences-system-notifications-symbolic', t(title), 3500);
             this._island.reaksiNotifikasi(source.title, title);
             this._island.kabarDatang(source.title, title);
         } catch (e) {
@@ -1115,7 +1116,7 @@ class BatterySource {
 
             const low = percentage <= 20 && !charging;
             if (!silent && low && !this._lastLow) {
-                this._island.trigger('battery-low-symbolic', `Baterai lemah · ${Math.round(percentage)}%`, 4000);
+                this._island.trigger('battery-low-symbolic', `${t('Baterai lemah')} · ${Math.round(percentage)}%`, 4000);
                 this._island.gerak('getar', { partikel: 'seru' });
             }
 
@@ -1326,12 +1327,6 @@ export default class DynamicIslandExtension extends Extension {
         trySource(BatterySource);
         trySource(VolumeSource);
         trySource(WifiSource);
-
-        try {
-            this._sessionWatcher = new SessionWatcher(this._island);
-        } catch (e) {
-            console.error(`[dynamic-island] SessionWatcher failed: ${e}`);
-        }
 
         try {
             let settings = null;

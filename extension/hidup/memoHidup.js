@@ -97,6 +97,7 @@ export class MemoHidup {
         this._tanda = { lapar: false, kotor: false };
         this._u = 1;
         this._fraseTelur = 0;
+        this._notifSibling = Main.layoutManager.bannerBin ?? null;
 
         this._face = new RobotFace();
         // Sentuhan ditangani badan; RobotFace sendiri menelan klik.
@@ -152,16 +153,16 @@ export class MemoHidup {
         // Gerak menggerakkan seluruh badan, bertumpu di kaki (pivot bawah).
         this._gerak = new Gerak(this.actor, { skalaDasar: 1, amplitudo: 1, pivotY: 1, arahPartikel: -1, blokPartikel: 3 });
         this._terapkanAvatar();
-        Main.uiGroup.add_child(this.actor);
+        this._taruhDiDesktop(this.actor);
         // Properti atraksi (tali ayunan, lengan, parasut, mobil): satu kanvas
         // tepat di atas badan, digambar ulang tiap langkah.
         this._properti = new St.DrawingArea({ reactive: false, visible: false });
         this._properti.connect('repaint', () => this._gambarProperti());
-        Main.uiGroup.add_child(this._properti);
+        this._taruhDiDesktop(this._properti);
         // Bayangan piksel di lantai di bawah Memo: mengecil makin tinggi Memo.
         this._bayangan = new St.DrawingArea({ reactive: false, visible: false, width: 96, height: 9 });
         this._bayangan.connect('repaint', () => this._gambarBayangan());
-        Main.uiGroup.add_child(this._bayangan);
+        this._taruhDiDesktop(this._bayangan);
         this._ekspresiKini = null;
         this._efekTerakhir = 0;
         this._makam = null;
@@ -216,6 +217,13 @@ export class MemoHidup {
             }
             return undefined;
         }
+    }
+
+    _taruhDiDesktop(aktor) {
+        if (this._notifSibling)
+            Main.uiGroup.insert_child_below(aktor, this._notifSibling);
+        else
+            Main.uiGroup.add_child(aktor);
     }
 
     // --- Persepsi & peta --------------------------------------------------
@@ -1082,7 +1090,7 @@ export class MemoHidup {
                 'starred-symbolic'));
             return Clutter.EVENT_STOP;
         });
-        Main.uiGroup.add_child(a);
+        this._taruhDiDesktop(a);
         a.set_position(m.x + gx * P, m.y + gy * P);
         this._makam = a;
     }
@@ -1302,7 +1310,7 @@ export class MemoHidup {
             this._aman(() => this._buangKotoran(a));
             return Clutter.EVENT_STOP;
         });
-        Main.uiGroup.add_child(a);
+        this._taruhDiDesktop(a);
         a.set_position(Math.round(x - KOTORAN_L / 2), Math.round(y - KOTORAN_T));
         this._kotoranAktor.push(a);
         return a;
@@ -1349,7 +1357,7 @@ export class MemoHidup {
                 cr.$dispose();
             }
         });
-        Main.uiGroup.add_child(a);
+        this._taruhDiDesktop(a);
         this._makanan = a;
         const b = this._badan;
         const x = Math.round(b.x + UKURAN.lebar / 2 - 6);

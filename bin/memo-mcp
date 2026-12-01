@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Launch the Memo Project MCP server (stdio).
+
+Usage:
+    python3 bin/memo-mcp
+    # or after chmod +x:
+    bin/memo-mcp
+"""
+import os
+import sys
+
+# Ensure the project root is on sys.path so imports resolve
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+
+from mcp_server_memo import main
+
+if __name__ == "__main__":
+    main()

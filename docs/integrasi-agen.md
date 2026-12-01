@@ -1,8 +1,7 @@
-# Memo ala Coucou
+# Integrasi dan fitur Memo
 
-Diperbarui 2026-10-12. Acuan: [Louis-CFM/coucou](https://github.com/Louis-CFM/coucou)
-(versi Linux/Tauri di `windows/`, relay di `windows/hook/`). Animasi dikunci:
-`face.js` + `robotFace.js` tidak diubah.
+Diperbarui 2026-10-12. Animasi wajah dikelola terpisah dari integrasi:
+`face.js` + `robotFace.js`.
 
 ## Yang ditiru
 
@@ -11,11 +10,11 @@ Diperbarui 2026-10-12. Acuan: [Louis-CFM/coucou](https://github.com/Louis-CFM/co
 - **Kartu izin Izinkan / Tolak / Selalu** — perintah persis ditampilkan, bukan
   ringkasan. Dialog terminal tetap muncul bersamaan; siapa pun yang menjawab
   duluan menang.
-- **Aturan relay Coucou** (`reply.rs`): tidak ada yang diizinkan tanpa klik
-  manusia; Memo mati = hook keluar seketika tanpa pendapat; hook selalu exit 0.
+- **Aturan relay izin**: tidak ada yang diizinkan tanpa klik manusia; Memo mati
+  = hook keluar seketika tanpa pendapat; hook selalu exit 0.
 - **Pasang hook dengan sopan** — cadangan bertanggal, digabung, diff
   ditampilkan, ditulis setelah dikonfirmasi.
-- Chat multi-penyedia, katalog pill tunggal, wardrobe, suara kustom,
+- Chat multi-penyedia, katalog pill tunggal, suara kustom,
   companion desktop, rekap mingguan, mode demo, tanpa telemetri.
 - **Integrasi layanan** — untuk Memo, pengganti Stripe adalah **LebihTeratur**:
   semua kabar admin (vendor daftar, chat vendor, pembayaran Midtrans/manual,
@@ -63,7 +62,7 @@ bisa memberi keduanya.
 | `bin/memo-integrasi.py` | daemon pill + notifikasi kabar LebihTeratur |
 | `extension/agenStore.js` | baca JSON tiap detik, tulis keputusan |
 | `extension/extension.js` | island (ticker, izin menempel, avatar mini), gerak, tidur |
-| `extension/panel.js` | panel ala Coucou: tab Beranda/Chat/+/Pengaturan, kartu izin/selesai/sesi/layanan, kisi pill |
+| `extension/panel.js` | panel Memo: tab Beranda/Chat/+/Pengaturan, kartu izin/selesai/sesi/layanan, kisi pill |
 | `bin/izin_klien.py` | chat Memo sebagai sesi "memo"; perintah usulan AI lewat kartu izin |
 | `extension/shortcut.js` | Super+M menu, Super+Shift+M bicara, Super+Y / Super+Shift+Y izinkan / tolak |
 | `extension/gerakPola.js` | murni: emote, penguncian piksel, sprite partikel, aturan tidur |
@@ -73,9 +72,9 @@ bisa memberi keduanya.
 `~/.local/share/gnome-shell/extensions/dynamic-island@local`, dipasang oleh
 `memo-pasang.py extension`.)
 
-## Tampilan ala Coucou
+## Tampilan Memo
 
-Island hitam pekat menempel di tepi atas (sudut bawah membulat), berisi
+Island menempel di tepi atas, berisi
 wajah Memo, jam/indikator sistem, dan avatar pill mini untuk sesi yang
 berjalan. Diklik (atau Super+M) ia melebar jadi panel 640 px yang menyatu
 dengan island — tanpa panah, tanpa celah:
@@ -91,7 +90,7 @@ dengan island — tanpa panah, tanpa celah:
 - **Chat:** riwayat percakapan terakhir, kolom ketik, mikrofon, kirim.
   Mengetik saat panel terbuka langsung pindah ke tab ini.
 - **+:** tindakan cepat (dikirim ke chat) dan Lampirkan berkas… (zenity).
-- **Pengaturan:** Otak AI, Wardrobe, Memo desktop, demo, folder suara.
+- **Pengaturan:** Otak AI, warna island, Memo desktop, demo, folder suara.
 
 ### Perintah dari chat butuh izin
 
@@ -104,8 +103,7 @@ bisa "menyuruh" Memo menjalankan perintah.
 
 ## Gerak ala Mochi, bergaya piksel
 
-Mata tetap digambar `face.js`; yang bergerak adalah aktornya, dengan tabel
-keyframe yang diporting dari `BotEngine.swift` Coucou. Island dan Memo
+Mata tetap digambar `face.js`; yang bergerak adalah aktornya. Island dan Memo
 desktop memakai gerak yang sama. Gaya piksel: 12 langkah per detik seperti
 sprite, posisi dan ukuran terkunci ke petak piksel wajah, putaran per 10°,
 partikel berupa pixel-art. Timer hanya hidup selama ada gerak — saat diam

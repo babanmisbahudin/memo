@@ -1,7 +1,7 @@
 """Uji Memo mengelola laptop: "buka youtube/terminal/folder" dan gerbang izin.
 
 Tidak membuka apa pun sungguhan: proses (gdbus/gio) dan pemanggil
-memo-suara dipalsukan.
+
 """
 import importlib.util
 import os
@@ -120,56 +120,6 @@ cek("kandidat aplikasi dikirim per baris", catat[0][-1] == '"org.gnome.Ptyxis.de
 proses, catat = palsu(Hasil(0, "(true, 'x')\n"))
 ok, pesan = aksi_laptop.jalankan({"jenis": "url", "target": "file:///etc/passwd", "label": "x"}, proses)
 cek("url tidak aman ditolak sebelum proses apa pun", not ok and catat == [], catat)
-
-# --- memo-suara: perintah langsung tanpa AI; usulan AI lewat kartu izin -----
-sys.modules.setdefault("numpy", types.ModuleType("numpy"))
-spec = importlib.util.spec_from_file_location("memo_suara", BIN / "memo-suara.py")
-ms = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(ms)
-
-jejak = {"tanya": 0, "izin": [], "jalan": []}
-for nama in ("mulai", "langkah", "selesai"):
-    setattr(ms.izin_klien, nama, lambda *a, **k: None)
-ms.catat = ms.tulis_status = ms.set_ekspresi = ms.ucapkan = lambda *a, **k: None
-ms.konteks_lampiran = lambda: None
-izin_jawab = {"v": False}
-ms.izin_klien.minta_izin = lambda perintah, **k: jejak["izin"].append(perintah) or izin_jawab["v"]
-ms.aksi_laptop.jalankan = lambda aksi, **k: jejak["jalan"].append(aksi) or (True, "Siap.")
-jawaban_ai = {"v": ("Halo!", None, "gemini", None, None)}
-
-
-def tanya_palsu(*a, **k):
-    jejak["tanya"] += 1
-    return jawaban_ai["v"]
-
-
-ms.tanya = tanya_palsu
-
-ms.satu_giliran(None, "gemini", tanpa_suara=True, pertanyaan="buka youtube")
-cek("buka youtube: tanpa AI, tanpa kartu izin, langsung jalan",
-    jejak["tanya"] == 0 and jejak["izin"] == [] and jejak["jalan"][-1]["target"] == "https://www.youtube.com", jejak)
-
-ms.satu_giliran(None, "gemini", tanpa_suara=True, pertanyaan="apa kabar memo")
-cek("obrolan biasa ke AI", jejak["tanya"] == 1 and len(jejak["jalan"]) == 1, jejak)
-
-jawaban_ai["v"] = ("Saya bukakan.", None, "gemini", None, {"jenis": "url", "target": "https://www.youtube.com/results?search_query=kucing"})
-ms.satu_giliran(None, "gemini", tanpa_suara=True, pertanyaan="aku pengen nonton video kucing lucu")
-cek("usulan AI: minta izin dulu, ditolak -> tidak dibuka",
-    len(jejak["izin"]) == 1 and len(jejak["jalan"]) == 1, jejak)
-izin_jawab["v"] = True
-ms.satu_giliran(None, "gemini", tanpa_suara=True, pertanyaan="aku pengen nonton video kucing lucu")
-cek("usulan AI: diizinkan -> dibuka", len(jejak["izin"]) == 2 and "kucing" in jejak["jalan"][-1]["target"], jejak)
-
-jawaban_ai["v"] = ("Ini.", None, "gemini", None, {"jenis": "url", "target": "file:///etc/shadow"})
-ms.satu_giliran(None, "gemini", tanpa_suara=True, pertanyaan="tunjukkan sesuatu")
-cek("usulan AI tidak sah: tidak ditanyakan, tidak dibuka", len(jejak["izin"]) == 2 and len(jejak["jalan"]) == 2, jejak)
-
-# Aplikasi tebakan yang tidak ketemu diserahkan ke AI.
-ms.aksi_laptop.jalankan = lambda aksi, **k: jejak["jalan"].append(aksi) or (False, "tidak ketemu")
-jawaban_ai["v"] = ("Buka puasa jam 18.00.", None, "gemini", None, None)
-sebelum = jejak["tanya"]
-ms.satu_giliran(None, "gemini", tanpa_suara=True, pertanyaan="buka puasa")
-cek("tebakan aplikasi gagal -> ditanyakan ke AI", jejak["tanya"] == sebelum + 1, jejak)
 
 print(f"\n{lolos} lolos, {gagal} gagal")
 sys.exit(1 if gagal else 0)

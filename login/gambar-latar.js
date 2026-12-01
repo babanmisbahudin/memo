@@ -2,11 +2,10 @@
 //
 //   gjs -m gambar-latar.js <pagi|siang|sore|malam> <keluaran.png> [lebar tinggi]
 //
-// Adegan "masuk" mesin sambutan (langit, benda langit, awan, bintang, kota,
-// Memo) dibekukan tanpa teks dan konfeti. Memo ditaruh di seperempat atas
-// layar: jam layar kunci dan kartu sandi GDM mulai di sepertiga tinggi, tepat
-// di bawahnya. Awan ditata tangan supaya tidak menutupi mata Memo dan
-// matahari. Malam hari Memo tidur. Bawaan 1920x1080 = layar fisik laptop ini
+// Adegan "masuk" mesin sambutan (langit gradasi lembut + Memo, tanpa kota/
+// bintang/awan) dibekukan tanpa teks. Memo ditaruh di seperempat atas layar:
+// jam layar kunci dan kartu sandi GDM mulai di sepertiga tinggi, tepat di
+// bawahnya. Malam hari Memo tidur. Bawaan 1920x1080 = layar fisik laptop ini
 // (skala 1,25): ditampilkan 1:1 sehingga pecah pikselnya tidak kabur.
 
 import Cairo from 'cairo';
@@ -34,12 +33,6 @@ layar.J = {
     // Malam: satu z kecil baru keluar (z besar akan terpotong tepi atas).
     ekspresi: [[0, malam ? 'tidur' : 'netral']], gerak: [], efek: malam ? [['z', T - 6 * MS_LANGKAH]] : [],
 };
-layar.konfeti = [];
-// Tepi kiri awan (bagian lebar) dan dasarnya (bagian tinggi). Laju besar =
-// awan diam; _awan() menggeser x sejauh -15 petak, jadi ditambahkan lagi.
-const kol = layar.kol, bar = layar.bar;
-layar.awan = [[0.05, 0.11, 2], [0.18, 0.24, 1], [0.86, 0.4, 1]].map(([x, y, s]) =>
-    ({ x: Math.round(kol * x) + 15, y: Math.round(bar * y), s, laju: 1e9 }));
 
 const s = new Cairo.ImageSurface(Cairo.Format.ARGB32, lebar, tinggi);
 const cr = new Cairo.Context(s);

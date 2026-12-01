@@ -1,6 +1,7 @@
 // Jalankan: gjs -m extension/tests/test-studio.js
 import {
-    KATALOG, KATEGORI, RUPA_BAWAAN, WARNA, acakRupa, bolehDipilih, geser, harga, rapikanRupa, warnaMataDipakai,
+    KATALOG, KATEGORI, RUPA_BAWAAN, WARNA, RARITY, acakRupa, bolehDipilih, geser, harga, rapikanRupa, warnaMataDipakai,
+    rarity, warnaRarity, pilihTier, gacha, bonusTelur, rarityRupa,
 } from '../hidup/studio.js';
 
 let gagal = 0;
@@ -41,6 +42,46 @@ cek('acak bisa memilih item yang sudah dibuka', Array.from({ length: 200 }, () =
 cek('◀ ▶ berputar', geser('bentuk', 'pil', -1) === 'kucing' && geser('bentuk', 'kucing', 1) === 'pil' && geser('mulut', 'tanpa', 1) === 'senyum');
 cek('warna mata otomatis ikut badan, pilihan menang', warnaMataDipakai({ warna: 'putih', warnaMata: 'otomatis' })[0] < 0.2 &&
     warnaMataDipakai({ warna: 'putih', warnaMata: 'pink' })[0] === 1);
+
+// --- Rarity -----------------------------------------------------------------
+cek('5 tier rarity', Object.keys(RARITY).length === 5);
+cek('total bobot = 100', Object.values(RARITY).reduce((s, r) => s + r.bobot, 0) === 100);
+cek('rarity: pil = common', rarity('bentuk', 'pil') === 'common');
+cek('rarity: awan = rare', rarity('bentuk', 'awan') === 'rare');
+cek('rarity: hati = epic', rarity('mata', 'hati') === 'epic');
+cek('rarity: tidak ada = common', rarity('bentuk', 'ngawur') === 'common');
+cek('warnaRarity: common abu', warnaRarity('common') === '#9aa4b2');
+cek('warnaRarity: legendary emas', warnaRarity('legendary') === '#f0b429');
+cek('semua item punya rarity valid', KATEGORI.every(k => KATALOG[k].every(([id, , r]) => r in RARITY)));
+
+// pilihTier: distribusi masuk akal (1000 sampel).
+const tally = { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0 };
+for (let i = 0; i < 1000; i++) tally[pilihTier(acak)]++;
+cek('pilihTier: common paling banyak', tally.common > tally.uncommon && tally.uncommon > tally.rare);
+cek('pilihTier: legendary paling sedikit', tally.legendary <= tally.epic);
+
+// pilihTier bonus: legendary naik dengan bonusLangka.
+const tallyBonus = { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0 };
+for (let i = 0; i < 1000; i++) tallyBonus[pilihTier(acak, 1.0)]++;
+cek('pilihTier bonus: rare+ lebih banyak', (tallyBonus.rare + tallyBonus.epic + tallyBonus.legendary) >
+    (tally.rare + tally.epic + tally.legendary));
+
+// gacha: menghasilkan item valid.
+const g = gacha('bentuk', acak);
+cek('gacha: ada hasil', g !== null && typeof g.id === 'string' && typeof g.rarity === 'string');
+const banyakGacha = Array.from({ length: 500 }, () => gacha('mata', acak));
+cek('gacha: ada variasi tier', new Set(banyakGacha.map(x => x.rarity)).size >= 2);
+
+// bonusTelur: dua induk common = 0, induk langka > 0.
+const rupaCommon = { bentuk: 'pil', warna: 'hitam', pola: 'polos', mata: 'kotak', warnaMata: 'otomatis', mulut: 'tanpa', pipi: 'tanpa', kepala: 'bawaan', ekstra: 'tanpa' };
+const rupaLangka = { bentuk: 'awan', warna: 'hitam', pola: 'bintang', mata: 'hati', warnaMata: 'otomatis', mulut: 'tanpa', pipi: 'tanpa', kepala: 'mahkota', ekstra: 'sayap' };
+cek('bonusTelur: common+common = 0', bonusTelur(rupaCommon, rupaCommon) === 0);
+cek('bonusTelur: langka > 0', bonusTelur(rupaLangka, rupaCommon) > 0);
+cek('bonusTelur: dua langka > satu langka', bonusTelur(rupaLangka, rupaLangka) > bonusTelur(rupaLangka, rupaCommon));
+
+// rarityRupa: tier tertinggi.
+cek('rarityRupa: common semua = common', rarityRupa(rupaCommon) === 'common');
+cek('rarityRupa: ada epic = epic', rarityRupa(rupaLangka) === 'epic');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal`);
 if (gagal)

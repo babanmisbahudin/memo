@@ -1,9 +1,11 @@
 """Uji pemasang hook: gabung tanpa merusak hook lain, idempoten, bisa dilepas."""
 import importlib.util
 import json
+import os
 import pathlib
 import sys
 import tempfile
+from unittest.mock import patch
 
 BIN = pathlib.Path(__file__).resolve().parent.parent / "bin"
 sys.path.insert(0, str(BIN))
@@ -22,6 +24,17 @@ def cek(label, syarat):
     else:
         gagal += 1
         print(f"GAGAL | {label}")
+
+
+with patch.dict(os.environ, {"MEMO_LANG": "en_US", "LANG": "id_ID.UTF-8"}, clear=True):
+    cek("bahasa pemasang bisa dipaksa Inggris", pasang.bahasa() == "en")
+    cek("pesan pemasang diterjemahkan", pasang.terjemah("Tertaut", "Linked") == "Linked")
+with patch.dict(os.environ, {"LANG": "en_GB.UTF-8"}, clear=True):
+    cek("locale Inggris PC dikenali", pasang.bahasa() == "en")
+with patch.dict(os.environ, {"LANG": "id_ID.UTF-8"}, clear=True):
+    cek("locale Indonesia PC dikenali", pasang.bahasa() == "id")
+with patch.dict(os.environ, {"LANG": "fr_FR.UTF-8"}, clear=True):
+    cek("locale belum didukung memakai Indonesia", pasang.bahasa() == "id")
 
 
 milik_pengguna = {"type": "command", "command": "/usr/local/bin/cek-keamanan.sh"}

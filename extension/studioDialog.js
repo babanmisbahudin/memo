@@ -16,6 +16,7 @@ import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import { KATALOG, KATEGORI, WARNA, WARNA_MATA, acakRupa, bolehDipilih, geser, harga, rapikanRupa } from './hidup/studio.js';
 import { KELAMIN } from './hidup/hayat.js';
 import { gambarMemo } from './hidup/gambarMemo.js';
+import { t } from './bahasa.js';
 
 const TAB = [
     ['badan', [['bentuk', 'bentuk'], ['warna', null], ['pola', 'pola']]],
@@ -40,7 +41,7 @@ export class StudioMemo {
 
         this.dialog = new ModalDialog.ModalDialog({ styleClass: 'memo-studio-dialog', destroyOnClose: true });
         const akar = new St.BoxLayout({ vertical: true, style_class: 'memo-studio' });
-        akar.add_child(new St.Label({ text: 'STUDIO MEMO', style_class: 'memo-studio-judul' }));
+        akar.add_child(new St.Label({ text: t('STUDIO MEMO'), style_class: 'memo-studio-judul' }));
         const isi = new St.BoxLayout({ style_class: 'memo-studio-isi' });
         akar.add_child(isi);
 
@@ -81,9 +82,9 @@ export class StudioMemo {
 
         this.dialog.contentLayout.add_child(akar);
         this.dialog.setButtons([
-            { label: 'acak', action: () => this.acak() },
-            { label: 'batal', action: () => this.dialog.close(), key: Clutter.KEY_Escape },
-            { label: this._telur ? 'tetaskan' : 'simpan', action: () => this.simpan(), default: true },
+            { label: t('acak'), action: () => this.acak() },
+            { label: t('batal'), action: () => this.dialog.close(), key: Clutter.KEY_Escape },
+            { label: t(this._telur ? 'tetaskan' : 'simpan'), action: () => this.simpan(), default: true },
         ]);
         this._tombolSimpan = this.dialog.dialogLayout.buttonLayout?.get_children().at(-1) ?? null;
         this.pilihTab('badan');
@@ -111,7 +112,7 @@ export class StudioMemo {
     }
 
     _tombol(teks, aksi) {
-        const b = new St.Button({ label: teks, style_class: 'memo-btn memo-btn-gelap memo-pilihan', can_focus: true });
+        const b = new St.Button({ label: t(teks), style_class: 'memo-btn memo-btn-gelap memo-pilihan', can_focus: true });
         b.connect('clicked', aksi);
         return b;
     }
@@ -146,7 +147,7 @@ export class StudioMemo {
                 continue;
             }
             const baris = new St.BoxLayout({ style_class: 'memo-segmen memo-studio-baris' });
-            baris.add_child(new St.Label({ text: NAMA_ID[kategori] ?? kategori, style_class: 'memo-bagian-judul memo-studio-label',
+            baris.add_child(new St.Label({ text: t(NAMA_ID[kategori] ?? kategori), style_class: 'memo-bagian-judul memo-studio-label',
                 y_align: Clutter.ActorAlign.CENTER }));
             baris.add_child(this._tombol('◀', () => this.geser(kategori, -1)));
             const nilai = new St.Label({ style_class: 'memo-studio-nilai', y_align: Clutter.ActorAlign.CENTER });
@@ -201,7 +202,7 @@ export class StudioMemo {
         for (const [k, l] of Object.entries(this._nilai ?? {})) {
             const id = this._rupa[k];
             const kunci = !bolehDipilih(k, id, this._terbuka);
-            l.text = `${NAMA_ID[id] ?? id}${kunci ? `  [kunci · ${harga(k, id)} koin]` : ''}`;
+            l.text = `${t(NAMA_ID[id] ?? id)}${kunci ? `  [${t('Kunci')} · ${harga(k, id)} ${t('koin')}]` : ''}`;
         }
         for (const b of this._swatch ?? []) {
             if (b._memoId === this._rupa[b._kategori])
@@ -210,9 +211,9 @@ export class StudioMemo {
                 b.remove_style_pseudo_class('checked');
         }
         const kunci = this.terkunci;
-        this._info.text = !this._kelamin ? 'pilih jenis kelamin dulu'
+        this._info.text = t(!this._kelamin ? 'pilih jenis kelamin dulu'
             : kunci.length ? `terkunci: ${kunci.map(k => NAMA_ID[this._rupa[k]] ?? this._rupa[k]).join(', ')} — butuh koin`
-            : this._telur ? 'siap menetas!' : 'siap disimpan';
+                : this._telur ? 'siap menetas!' : 'siap disimpan');
         if (this._tombolSimpan)
             this._tombolSimpan.reactive = !kunci.length && !!this._kelamin;
         this._pratinjau.queue_repaint();

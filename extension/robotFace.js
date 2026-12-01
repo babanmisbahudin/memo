@@ -96,8 +96,7 @@ export class RobotFace {
         this._expression = 'netral';
         this._from = { ...NEUTRAL };
         this._target = { ...NEUTRAL };
-        // Wardrobe ala Coucou: rona + cahaya yang ditumpuk di atas ekspresi
-        // aktif. Logika animasi tidak berubah — hanya dua angka tambahan.
+        // Rona dan cahaya opsional ditumpuk di atas ekspresi aktif.
         this._tintHue = null;
         this._tintGlow = 0;
         this._progress = 1;
@@ -180,11 +179,17 @@ export class RobotFace {
         this.actor.queue_repaint();
     }
 
-    // Wardrobe: hue 0-360 atau null (ikut ekspresi), glowBoost 0-1.
+    // Rona 0-360 atau null (ikut ekspresi), glowBoost 0-1.
     setTint(hue, glowBoost = 0) {
         this._tintHue = hue === null || hue === undefined ? null
             : Math.max(0, Math.min(360, hue));
         this._tintGlow = Math.max(0, Math.min(1, glowBoost || 0));
+        this.actor.queue_repaint();
+    }
+
+    // Tema terang/gelap island: mata menyesuaikan warna latar.
+    setLightMode(isLight) {
+        this._terang = !!isLight;
         this.actor.queue_repaint();
     }
 
@@ -241,8 +246,7 @@ export class RobotFace {
 
     _currentParams() {
         const params = lerpParams(this._from, this._target, this._progress);
-        // Wardrobe ditumpuk paling akhir supaya menang atas ekspresi,
-        // tapi tidak menyentuh kurva/animasi apa pun.
+        // Tint ditumpuk paling akhir, tanpa mengubah kurva atau animasi.
         if (this._tintHue !== null && this._tintHue !== undefined)
             params.hue = this._tintHue;
         if (this._tintGlow > 0)
@@ -255,6 +259,8 @@ export class RobotFace {
             params.mulut = this._mulut;
         if (this._pipi)
             params.pipi = this._pipi;
+        if (this._terang)
+            params.terang = true;
         params.gazeX += this._gazeX;
         params.gazeY += this._gazeY;
         params.open *= 1 - this._blinkAmount;

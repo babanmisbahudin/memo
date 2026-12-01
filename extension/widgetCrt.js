@@ -13,6 +13,7 @@ import { FPS_PIKSEL } from './gerakPola.js';
 import { lebarTeks } from './hurufPiksel.js';
 
 const MS_LANGKAH = Math.round(1000 / FPS_PIKSEL);
+const LANGKAH_PERALIHAN = 8;
 const sama = (a, b) => a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 const css = ([r, g, b]) => `rgb(${r},${g},${b})`;
 
@@ -20,16 +21,23 @@ const css = ([r, g, b]) => `rgb(${r},${g},${b})`;
 // gerak: null (diam, tanpa timer) | 'sapuan' (garis terang menyapu turun) |
 // 'denyut' (pendar berdenyut 2x/dtk).
 export class LatarCrt {
-    constructor({ atas = 0, bawah = 4, s = 2, pendar = 0.22 } = {}) {
-        this._opsi = { atas, bawah, s, pendar };
+    // kilap: poles island (kilau, bingkai menyala, lampu daya) dan peralihan
+    // warna yang melebur sambil berkilat. Tanpa kilap (panel) tetap seperti dulu.
+    constructor({ atas = 0, bawah = 24, s = 2, pendar = 0.22, kilap = false } = {}) {
+        this._opsi = { atas, bawah, s, pendar, kilap };
         this._warna = WARNA_KEADAAN.diam;
+        this._dari = null;
+        this._peralihan = 0;
         this._latar = undefined;
         this._gerak = null;
         this._langkah = 0;
         this._id = 0;
         this.actor = new St.DrawingArea({ x_expand: true, y_expand: true, reactive: false });
         this.actor.connect('repaint', () => this._gambar());
-        this.actor.connect('destroy', () => this._henti());
+        this.actor.connect('destroy', () => {
+            this._hancur = true;
+            this._henti();
+        });
     }
 
     get warna() {
@@ -39,8 +47,23 @@ export class LatarCrt {
     setWarna(warna) {
         if (sama(warna, this._warna))
             return;
-        this._warna = warna;
+        if (this._opsi.kilap && !this._hancur) {
+            this._dari = this._warnaTampil();
+            this._peralihan = LANGKAH_PERALIHAN;
+            this._warna = warna;
+            this._jalankan();
+        } else {
+            this._warna = warna;
+        }
         this.actor.queue_repaint();
+    }
+
+    // Warna yang sedang tampak (campuran selama peralihan).
+    _warnaTampil() {
+        if (!this._dari || this._peralihan <= 0)
+            return this._warna;
+        const k = this._peralihan / LANGKAH_PERALIHAN;
+        return this._warna.map((v, i) => Math.round(v + (this._dari[i] - v) * k));
     }
 
     // Warna latar (crt.js WARNA_LATAR); undefined = hitam bawaan.
@@ -60,14 +83,24 @@ export class LatarCrt {
             return;
         this._gerak = gerak;
         this._henti();
-        if (gerak) {
-            this._id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MS_LANGKAH, () => {
-                this._langkah++;
-                this.actor.queue_repaint();
-                return GLib.SOURCE_CONTINUE;
-            });
-        }
+        this._jalankan();
         this.actor.queue_repaint();
+    }
+
+    // Timer hanya hidup selama ada gerak atau peralihan warna; diam = tanpa timer.
+    _jalankan() {
+        if (this._id || !(this._gerak || this._peralihan > 0))
+            return;
+        this._id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MS_LANGKAH, () => {
+            this._langkah++;
+            if (this._peralihan > 0)
+                this._peralihan--;
+            this.actor.queue_repaint();
+            if (this._gerak || this._peralihan > 0)
+                return GLib.SOURCE_CONTINUE;
+            this._id = 0;
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _gambar() {
@@ -76,9 +109,13 @@ export class LatarCrt {
             const [l, t] = this.actor.get_surface_size();
             const f = this._langkah;
             gambarCrt(cr, l, t, {
-                ...this._opsi, warna: this._warna, ...(this._latar ? { latar: this._latar } : {}),
+                ...this._opsi, warna: this._warnaTampil(), ...(this._latar ? { latar: this._latar } : {}),
                 sapuan: this._gerak === 'sapuan' ? (f % 24) / 24 : null,
                 denyut: this._gerak === 'denyut' && f % 6 < 3 ? 1 : 0,
+                // Bernapas hanya selagi bergerak (diam tetap statis); kilat
+                // sesaat meluruh selama peralihan warna.
+                napas: this._gerak ? (Math.sin(f / 3) + 1) / 2 : 0,
+                nyala: this._peralihan / LANGKAH_PERALIHAN,
             });
         } finally {
             cr.$dispose();
@@ -201,9 +238,16 @@ export class BatangPiksel {
             const [, t] = this.actor.get_surface_size();
             const [r, g, b] = this._warna.map(v => v / 255);
             const nyala = Math.round(this._nilai * this._kotak);
+            const rad = Math.min(this._s, t) / 2;
             for (let i = 0; i < this._kotak; i++) {
+                const x = i * (this._s + this._celah);
                 cr.setSourceRGBA(r, g, b, i < nyala ? 1 : 0.16);
-                cr.rectangle(i * (this._s + this._celah), 0, this._s, t);
+                cr.newSubPath();
+                cr.arc(x + rad, rad, rad, Math.PI, 1.5 * Math.PI);
+                cr.arc(x + this._s - rad, rad, rad, 1.5 * Math.PI, 2 * Math.PI);
+                cr.arc(x + this._s - rad, t - rad, rad, 0, 0.5 * Math.PI);
+                cr.arc(x + rad, t - rad, rad, 0.5 * Math.PI, Math.PI);
+                cr.closePath();
                 cr.fill();
             }
         } finally {

@@ -1,16 +1,16 @@
-// Gaya CRT Memo: layar retro kecil — sudut bertangga piksel, scanline tipis,
-// pendar fosfor berwarna menurut keadaan — dan teks huruf piksel bercahaya.
-// Murni Cairo (tanpa St/Clutter/Meta): dipakai island & panel lewat
-// widgetCrt.js, dan diuji di luar GNOME.
+// Gaya "Dynamic Island" lembut Memo: pil/panel bersudut membulat, bayang
+// & pendar warna keadaan lembut di tepi — murni Cairo (tanpa St/Clutter/
+// Meta): dipakai island & panel lewat widgetCrt.js, dan diuji di luar GNOME.
 
 import { HURUF, lebarTeks, tulisTeks } from './hurufPiksel.js';
 
-// Hitam fosfor, sedikit kebiruan seperti tabung yang mati.
-export const LATAR = [5, 6, 8];
+// Hitam pekat, sedikit kebiruan supaya tidak pudar di layar gelap.
+export const LATAR = [6, 6, 8];
 
-// Warna latar island & panel (Atur → Warna island). Semua gelap supaya teks
-// putih dan pendar fosfor tetap terbaca.
+// Warna latar island & panel (ikut tema desktop; lihat extension.js
+// latarAktif()). Nama lain tersisa untuk kompatibilitas pratinjau/tes.
 export const WARNA_LATAR = {
+    putih: [248, 248, 250],
     hitam: LATAR,
     biruMalam: [8, 14, 34],
     unguTua: [22, 10, 34],
@@ -20,71 +20,113 @@ export const WARNA_LATAR = {
     abu: [26, 28, 32],
 };
 
+// Warna keadaan lembut, gaya indikator sistem modern.
 export const WARNA_KEADAAN = {
-    diam: [126, 231, 135],
-    kerja: [88, 166, 255],
-    izin: [240, 180, 41],
-    galat: [248, 81, 73],
+    diam: [48, 209, 88],
+    kerja: [10, 132, 255],
+    izin: [255, 159, 10],
+    galat: [255, 69, 58],
 };
 
-// Warna fosfor dari rona wardrobe (0-360): terang & agak pucat supaya
-// menyala di atas hitam. Rona 120 (bawaan) = hijau fosfor.
+// Warna dari rona (0-360), dipakai saat Memo berganti suasana.
 export function warnaHue(h) {
-    const s = 0.7, l = 0.7;
+    const s = 0.7, l = 0.65;
     const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
     const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
         : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
     return [r, g, b].map(v => Math.round((v + m) * 255));
 }
 
-// Jalur persegi panjang l×t dengan sudut bertangga: `atas`/`bawah` anak
-// tangga selebar & setinggi `s` px. Disusun dari pita-pita persegi panjang,
-// jadi tetap tajam di skala layar berapa pun.
-export function jalurTangga(cr, l, t, { s = 2, atas = 0, bawah = 4 } = {}) {
-    cr.rectangle(0, atas * s, l, t - (atas + bawah) * s);
-    for (let k = 0; k < atas; k++) {
-        const sisip = (atas - k) * s;
-        cr.rectangle(sisip, k * s, l - 2 * sisip, s);
-    }
-    for (let k = 0; k < bawah; k++) {
-        const sisip = (bawah - k) * s;
-        cr.rectangle(sisip, t - (k + 1) * s, l - 2 * sisip, s);
-    }
+// Jalur persegi panjang l×t bersudut membulat; radius independen di atas
+// & bawah (0 = siku, dipakai di sisi yang menempel tepi layar/panel lain).
+export function jalurBundar(cr, l, t, { atas = 0, bawah = 24 } = {}) {
+    const ra = Math.max(0, Math.min(atas, l / 2, t / 2));
+    const rb = Math.max(0, Math.min(bawah, l / 2, t / 2));
+    cr.newPath();
+    cr.newSubPath();
+    cr.arc(ra, ra, ra, Math.PI, 1.5 * Math.PI);
+    cr.arc(l - ra, ra, ra, 1.5 * Math.PI, 2 * Math.PI);
+    cr.arc(l - rb, t - rb, rb, 0, 0.5 * Math.PI);
+    cr.arc(rb, t - rb, rb, 0.5 * Math.PI, Math.PI);
+    cr.closePath();
 }
 
-// Latar CRT selebar l×t. `sapuan` (0..1 atau null): posisi garis terang yang
-// menyapu turun saat agen bekerja. `denyut` (0..1) menebalkan pendar (izin).
-export function gambarCrt(cr, l, t, { warna = WARNA_KEADAAN.diam, s = 2, atas = 0, bawah = 4,
-    pendar = 0.22, sapuan = null, denyut = 0, latar = LATAR } = {}) {
+// Latar island/panel selebar l×t, sudut membulat lembut. `sapuan` (0..1
+// atau null): posisi pita cahaya lembut yang menyapu turun saat agen
+// bekerja. `denyut` (0..1) menebalkan pendar (izin). `kilap` menyalakan
+// bevel lembut: kilau kaca di atas, vinyet di bawah. `napas` (0..1) &
+// `nyala` (0..1) menebalkan pendar saat bernapas / peralihan keadaan.
+export function gambarCrt(cr, l, t, { warna = WARNA_KEADAAN.diam, s = 2, atas = 0, bawah = 24,
+    pendar = 0.22, sapuan = null, denyut = 0, latar = LATAR, kilap = false, napas = 0, nyala = 0 } = {}) {
     cr.save();
-    jalurTangga(cr, l, t, { s, atas, bawah });
+    jalurBundar(cr, l, t, { atas, bawah });
     cr.clip();
     cr.setSourceRGB(...latar.map(v => v / 255));
     cr.paint();
 
-    // Pendar dalam: bingkai-bingkai berundak ke dalam, makin ke tengah makin tipis.
-    const [r, g, b] = warna.map(v => v / 255);
-    const lapis = 6, kuat = pendar * (1 + denyut);
+    const terangLatar = latar[0] + latar[1] + latar[2] > 384;
+    const [r, g, b] = warna.map(v => terangLatar ? (v / 255) * 0.5 : v / 255);
+    // Pendar dalam lembut: beberapa jalur bundar yang diperkecil bertahap
+    // ke dalam, digaris tipis dengan alpha menurun — jadi cincin cahaya
+    // yang pudar ke tengah, bukan bingkai tajam.
+    const lapis = 5, kuat = pendar * (1 + denyut) * (terangLatar ? 1.5 : 1);
     for (let k = 0; k < lapis; k++) {
-        cr.setSourceRGBA(r, g, b, kuat * (1 - k / lapis) * 0.5);
-        const d = k * s;
-        cr.rectangle(d, d, l - 2 * d, s);
-        cr.rectangle(d, t - d - s, l - 2 * d, s);
-        cr.rectangle(d, d + s, s, t - 2 * d - 2 * s);
-        cr.rectangle(l - d - s, d + s, s, t - 2 * d - 2 * s);
-        cr.fill();
+        const d = k * s * 1.4;
+        cr.save();
+        cr.translate(d, d);
+        jalurBundar(cr, l - 2 * d, t - 2 * d, { atas: Math.max(0, atas - d), bawah: Math.max(0, bawah - d) });
+        cr.restore();
+        cr.setSourceRGBA(r, g, b, kuat * (1 - k / lapis) * 0.55);
+        cr.setLineWidth(1.4);
+        cr.stroke();
     }
     if (sapuan !== null) {
-        cr.setSourceRGBA(r, g, b, 0.14);
-        cr.rectangle(0, Math.round(sapuan * t / s) * s - s, l, 2 * s);
-        cr.fill();
+        // Sapuan lembut: pita horizontal dengan beberapa lapis memudar ke
+        // tepi, bukan garis tajam.
+        const yc = sapuan * t;
+        for (const [dy, a] of [[0, 0.16], [6, 0.08], [-6, 0.08], [12, 0.03], [-12, 0.03]]) {
+            cr.setSourceRGBA(r, g, b, a * (terangLatar ? 1.3 : 1));
+            cr.rectangle(0, yc + dy - 3, l, 6);
+            cr.fill();
+        }
     }
-    // Scanline: garis tipis tiap 2s px.
-    cr.setSourceRGBA(1, 1, 1, 0.035);
-    for (let y = 0; y < t; y += 2 * s)
-        cr.rectangle(0, y, l, s / 2);
-    cr.fill();
+    if (kilap)
+        bevel(cr, l, t, { r, g, b, bawah, terangLatar, napas, nyala });
     cr.restore();
+}
+
+// Bevel lembut (di dalam klip bundar): kilau kaca di atas, vinyet lembut
+// di bawah untuk kedalaman, dan kilat halus saat keadaan berganti.
+function bevel(cr, l, t, { r, g, b, bawah, terangLatar, napas, nyala }) {
+    if (!terangLatar) {
+        // Kilau atas: pita-pita putih memudar, seperti pantulan kaca.
+        const tinggi = Math.min(t * 0.45, 20);
+        const lapis = 6;
+        for (let k = 0; k < lapis; k++) {
+            cr.setSourceRGBA(1, 1, 1, 0.065 * (1 - k / lapis));
+            cr.rectangle(0, (k / lapis) * tinggi, l, tinggi / lapis + 1);
+            cr.fill();
+        }
+        // Vinyet bawah: sedikit gelap menekan dasar, memberi kedalaman.
+        const tinggiB = Math.min(t * 0.4, bawah + 10);
+        for (let k = 0; k < lapis; k++) {
+            cr.setSourceRGBA(0, 0, 0, 0.09 * (k / lapis));
+            cr.rectangle(0, t - tinggiB + (k / lapis) * tinggiB, l, tinggiB / lapis + 1);
+            cr.fill();
+        }
+    }
+    if (nyala > 0) {
+        cr.setSourceRGBA(r, g, b, Math.min(0.26, nyala * 0.2));
+        cr.paint();
+    }
+    // Napas: pendar lembut tambahan mengikuti seluruh tepi.
+    const kuat = 0.12 * napas + 0.18 * nyala;
+    if (kuat > 0.005) {
+        jalurBundar(cr, l, t, { atas: 0, bawah });
+        cr.setSourceRGBA(r, g, b, kuat);
+        cr.setLineWidth(2.2);
+        cr.stroke();
+    }
 }
 
 // Teks huruf piksel bercahaya: salinan tembus pandang bergeser satu satuan

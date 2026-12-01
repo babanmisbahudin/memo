@@ -38,14 +38,6 @@ export class MemoShortcuts {
             }
         };
         pasang('toggle-menu', () => this._island.menu.toggle());
-        pasang('voice', () => {
-            try {
-                GLib.file_set_contents(`${SHM}/memo-ngobrol.minta`, '');
-            } catch (e) {
-                console.error(`[dynamic-island] picu suara: ${e}`);
-            }
-            this._island.trigger('audio-input-microphone-symbolic', 'Mendengarkan...', 2000);
-        });
         pasang('allow', () => this._island.jawabIzin('allow'));
         pasang('deny', () => this._island.jawabIzin('deny'));
     }

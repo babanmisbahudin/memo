@@ -69,7 +69,7 @@ export class RobotService {
         }
     }
 
-    // Wardrobe lewat D-Bus. hue negatif = ikut ekspresi (reset tint).
+    // Tint lewat D-Bus. Hue negatif = ikut ekspresi (reset tint).
     SetTint(hue, glowBoost) {
         try {
             this._controller.setTint(hue, glowBoost);

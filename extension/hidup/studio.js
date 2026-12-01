@@ -5,6 +5,10 @@
 // Item ber-`koin` adalah item istimewa: tampil terkunci di Studio sampai
 // dibuka dengan koin; yang sudah terbuka (`terbuka`, daftar "kategori:id")
 // diwariskan ke Memo berikutnya.
+//
+// Rarity: tiap item punya tier kelangkaan. Format katalog [id, koin, rarity].
+// Item lama tanpa rarity dianggap 'common'. Tier menentukan drop rate di
+// gacha/reward dan warna border di UI.
 
 export const WARNA = {
     hitam: { badan: '#000000', mata: [0.95, 0.97, 1] },
@@ -30,17 +34,34 @@ export const WARNA_MATA = {
     pink: [1, 0.55, 0.75],
 };
 
-// [id, koin (0 = dasar)] per kategori; urutan = urutan di Studio.
+// Tier kelangkaan: drop rate & warna border UI.
+export const RARITY = {
+    common:    { label: 'Common',    warna: '#9aa4b2', bobot: 50 },
+    uncommon:  { label: 'Uncommon',  warna: '#3fb950', bobot: 25 },
+    rare:      { label: 'Rare',      warna: '#58a6ff', bobot: 15 },
+    epic:      { label: 'Epic',      warna: '#d2a8ff', bobot: 8 },
+    legendary: { label: 'Legendary', warna: '#f0b429', bobot: 2 },
+};
+const R = RARITY;
+
+// [id, koin (0 = dasar), rarity] per kategori; urutan = urutan di Studio.
+// Item tanpa rarity ketiga dianggap 'common'.
 export const KATALOG = {
-    bentuk: [['pil', 0], ['bulat', 0], ['kotak', 0], ['tetes', 30], ['awan', 40], ['kucing', 50]],
-    warna: Object.keys(WARNA).map(id => [id, 0]),
-    pola: [['polos', 0], ['belang', 0], ['totol', 0], ['gradasi', 20], ['bintang', 30]],
-    mata: [['kotak', 0], ['bulat', 0], ['sipit', 0], ['besar', 25], ['kucing', 30], ['hati', 40]],
-    warnaMata: Object.keys(WARNA_MATA).map(id => [id, 0]),
-    mulut: [['tanpa', 0], ['senyum', 0], ['w', 0], ['taring', 15], ['o', 15]],
-    pipi: [['tanpa', 0], ['merona', 0], ['bintik', 10]],
-    kepala: [['bawaan', 0], ['tanpa', 0], ['antena', 0], ['mahkota', 60], ['tanduk', 30], ['daun', 20], ['bandoKucing', 30]],
-    ekstra: [['tanpa', 0], ['syal', 0], ['dasi', 20], ['kalung', 20], ['sayap', 60], ['ekor', 30]],
+    bentuk: [['pil', 0, 'common'], ['bulat', 0, 'common'], ['kotak', 0, 'common'],
+             ['tetes', 30, 'uncommon'], ['awan', 40, 'rare'], ['kucing', 50, 'rare']],
+    warna: Object.keys(WARNA).map(id => [id, 0, 'common']),
+    pola: [['polos', 0, 'common'], ['belang', 0, 'common'], ['totol', 0, 'common'],
+           ['gradasi', 20, 'uncommon'], ['bintang', 30, 'rare']],
+    mata: [['kotak', 0, 'common'], ['bulat', 0, 'common'], ['sipit', 0, 'common'],
+           ['besar', 25, 'uncommon'], ['kucing', 30, 'rare'], ['hati', 40, 'epic']],
+    warnaMata: Object.keys(WARNA_MATA).map(id => [id, 0, 'common']),
+    mulut: [['tanpa', 0, 'common'], ['senyum', 0, 'common'], ['w', 0, 'common'],
+            ['taring', 15, 'uncommon'], ['o', 15, 'uncommon']],
+    pipi: [['tanpa', 0, 'common'], ['merona', 0, 'common'], ['bintik', 10, 'uncommon']],
+    kepala: [['bawaan', 0, 'common'], ['tanpa', 0, 'common'], ['antena', 0, 'common'],
+             ['mahkota', 60, 'epic'], ['tanduk', 30, 'rare'], ['daun', 20, 'uncommon'], ['bandoKucing', 30, 'rare']],
+    ekstra: [['tanpa', 0, 'common'], ['syal', 0, 'common'], ['dasi', 20, 'uncommon'],
+             ['kalung', 20, 'uncommon'], ['sayap', 60, 'epic'], ['ekor', 30, 'rare']],
 };
 
 export const KATEGORI = Object.keys(KATALOG);
@@ -54,6 +75,14 @@ const ada = (kategori, id) => KATALOG[kategori]?.some(([x]) => x === id);
 
 export function harga(kategori, id) {
     return KATALOG[kategori]?.find(([x]) => x === id)?.[1] ?? 0;
+}
+
+export function rarity(kategori, id) {
+    return KATALOG[kategori]?.find(([x]) => x === id)?.[2] ?? 'common';
+}
+
+export function warnaRarity(tier) {
+    return RARITY[tier]?.warna ?? RARITY.common.warna;
 }
 
 // Boleh dipilih di Studio: item dasar, atau item istimewa yang sudah dibuka.
@@ -94,4 +123,73 @@ export function geser(kategori, id, arah) {
     const daftar = KATALOG[kategori].map(([x]) => x);
     const i = Math.max(0, daftar.indexOf(id));
     return daftar[(i + arah + daftar.length) % daftar.length];
+}
+
+// --- Gacha & drop rate -------------------------------------------------------
+
+const TIER_URUT = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+
+// Pilih tier berdasarkan bobot (drop rate). bonusLangka menaikkan chance
+// tier tinggi (0 = normal, 0.5 = induk langka, 1.0 = double chance).
+export function pilihTier(acak = Math.random, bonusLangka = 0) {
+    const total = TIER_URUT.reduce((s, t) => {
+        const base = RARITY[t].bobot;
+        const boost = t === 'common' ? -bonusLangka * 15 : bonusLangka * (TIER_URUT.indexOf(t) * 2);
+        return s + Math.max(1, base + boost);
+    }, 0);
+    let r = acak() * total;
+    for (const t of TIER_URUT) {
+        const base = RARITY[t].bobot;
+        const boost = t === 'common' ? -bonusLangka * 15 : bonusLangka * (TIER_URUT.indexOf(t) * 2);
+        r -= Math.max(1, base + boost);
+        if (r <= 0) return t;
+    }
+    return 'common';
+}
+
+// Gacha: pilih 1 item acak dari kategori, berdasarkan drop rate tier.
+// Mengembalikan { id, koin, rarity } atau null kalau kategori kosong.
+export function gacha(kategori, acak = Math.random, bonusLangka = 0) {
+    const daftar = KATALOG[kategori];
+    if (!daftar?.length) return null;
+    const tier = pilihTier(acak, bonusLangka);
+    const cocok = daftar.filter(([, , r]) => (r ?? 'common') === tier);
+    if (cocok.length) {
+        const item = cocok[Math.floor(acak() * cocok.length)];
+        return { id: item[0], koin: item[1], rarity: item[2] ?? 'common' };
+    }
+    // Fallback: tier tidak ada di kategori ini — turunkan sampai ketemu.
+    for (let i = TIER_URUT.indexOf(tier); i >= 0; i--) {
+        const alt = daftar.filter(([, , r]) => (r ?? 'common') === TIER_URUT[i]);
+        if (alt.length) {
+            const item = alt[Math.floor(acak() * alt.length)];
+            return { id: item[0], koin: item[1], rarity: item[2] ?? 'common' };
+        }
+    }
+    const item = daftar[Math.floor(acak() * daftar.length)];
+    return { id: item[0], koin: item[1], rarity: item[2] ?? 'common' };
+}
+
+// Hitung bonus langka telur dari rarity gabungan kedua induk.
+// Makin langka induk, makin tinggi chance anak dapat item langka.
+export function bonusTelur(rupaInduk1, rupaInduk2) {
+    let skor = 0;
+    for (const k of KATEGORI) {
+        const r1 = rarity(k, rupaInduk1?.[k]);
+        const r2 = rarity(k, rupaInduk2?.[k]);
+        skor += TIER_URUT.indexOf(r1) + TIER_URUT.indexOf(r2);
+    }
+    // Normalisasi: 0 (semua common) → 0, maks teoritis → 1.
+    const maks = KATEGORI.length * 2 * (TIER_URUT.length - 1);
+    return Math.min(1, skor / maks);
+}
+
+// Rarity keseluruhan sebuah rupa: tier tertinggi dari semua item-nya.
+export function rarityRupa(rupa) {
+    let tertinggi = 0;
+    for (const k of KATEGORI) {
+        const r = rarity(k, rupa?.[k]);
+        tertinggi = Math.max(tertinggi, TIER_URUT.indexOf(r));
+    }
+    return TIER_URUT[tertinggi];
 }

@@ -30,6 +30,32 @@ AKAR = pathlib.Path(__file__).resolve().parent
 HOOK = str(AKAR / "memo-hook.py")
 PENANDA = "memo-hook.py"
 
+
+def bahasa():
+    """Deteksi bahasa shell/lingkungan, dengan Indonesia sebagai bawaan."""
+    pilihan = os.environ.get("MEMO_LANG", "")
+    if pilihan.lower().split("_")[0].split("-")[0] in ("id", "en"):
+        return pilihan.lower().split("_")[0].split("-")[0]
+    for variabel in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        for locale_sistem in os.environ.get(variabel, "").split(":"):
+            kode = locale_sistem.lower().split("_")[0].split("-")[0].split(".")[0]
+            if kode in ("id", "en"):
+                return kode
+    return "id"
+
+
+def terjemah(indonesia, inggris=None):
+    if inggris is None:
+        if indonesia.startswith("Tulis perubahan ke ") and indonesia.endswith("?"):
+            return f"Write changes to {indonesia[len('Tulis perubahan ke '):-1]}?"
+        if indonesia.startswith("Hapus ") and indonesia.endswith("?"):
+            return f"Remove {indonesia[len('Hapus '):-1]}?"
+        if indonesia.startswith("Nonaktifkan extension "):
+            return indonesia.replace("Nonaktifkan extension ", "Disable extension ", 1)
+        return indonesia
+    return inggris if bahasa() == "en" else indonesia
+
+
 SETTINGS_CLAUDE = pathlib.Path.home() / ".claude" / "settings.json"
 PLUGIN_OPENCODE = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config") / "opencode" / "plugins" / "memo.js"
 EXT_UUID = "dynamic-island@local"
@@ -105,30 +131,31 @@ def _konfirmasi(teks, ya):
     if ya:
         return True
     if not sys.stdin.isatty():
-        print("Tidak ada terminal untuk bertanya; ulangi dengan --ya untuk menulis.")
+        print(terjemah("Tidak ada terminal untuk bertanya; ulangi dengan --ya untuk menulis.",
+                       "No terminal available for confirmation; rerun with --ya to write."))
         return False
-    return input(f"{teks} [y/N] ").strip().lower() in ("y", "ya", "yes")
+    return input(f"{terjemah(teks)} [y/N] ").strip().lower() in ("y", "ya", "yes")
 
 
 def tulis_dengan_diff(path, lama, baru, ya):
     if lama == baru:
-        print(f"{path}: tidak ada yang berubah.")
+        print(f"{path}: {terjemah('tidak ada yang berubah.', 'nothing changed.')}")
         return True
     sys.stdout.writelines(difflib.unified_diff(
         lama.splitlines(True), baru.splitlines(True), f"{path} (sekarang)", f"{path} (baru)"))
     if not _konfirmasi(f"\nTulis perubahan ke {path}?", ya):
-        print("Dibatalkan, tidak ada yang ditulis.")
+        print(terjemah("Dibatalkan, tidak ada yang ditulis.", "Cancelled; nothing was written."))
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         cap = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         cadangan = path.with_name(f"{path.name}.memo-{cap}.bak")
         shutil.copy2(path, cadangan)
-        print(f"Cadangan: {cadangan}")
+        print(f"{terjemah('Cadangan', 'Backup')}: {cadangan}")
     tmp = path.with_name(path.name + ".memo-tmp")
     tmp.write_text(baru, encoding="utf-8")
     os.replace(tmp, path)
-    print(f"Tertulis: {path}")
+    print(f"{terjemah('Tertulis', 'Written')}: {path}")
     return True
 
 
@@ -137,7 +164,7 @@ def cmd_claude(lepas, ya, path=SETTINGS_CLAUDE):
     try:
         settings = json.loads(lama)
     except ValueError:
-        print(f"{path} bukan JSON yang sah — tidak disentuh.", file=sys.stderr)
+        print(f"{path} {terjemah('bukan JSON yang sah — tidak disentuh.', 'is not valid JSON — left untouched.')}", file=sys.stderr)
         return 1
     baru = lepas_hook(settings) if lepas else pasang_hook(settings)
     teks_lama = lama if path.exists() else ""
@@ -253,20 +280,23 @@ def _taut_extension(lepas, uuid, sumber, tujuan):
         _gnome_extensions("disable", uuid)
         if tujuan.is_symlink():
             tujuan.unlink()
-            print(f"Dilepas: {tujuan}")
+            print(f"{terjemah('Dilepas', 'Removed')}: {tujuan}")
         return 0
     if tujuan.is_symlink() and tujuan.resolve() == sumber.resolve():
-        print(f"{tujuan} sudah menunjuk {sumber}")
+        print(terjemah(f"{tujuan} sudah menunjuk {sumber}", f"{tujuan} already points to {sumber}"))
     elif tujuan.exists() or tujuan.is_symlink():
-        print(f"{tujuan} sudah ada dan bukan symlink ke repo ini — pindahkan dulu.", file=sys.stderr)
+        print(terjemah(f"{tujuan} sudah ada dan bukan symlink ke repo ini — pindahkan dulu.",
+                        f"{tujuan} already exists and is not a symlink to this repo — move it first."), file=sys.stderr)
         return 1
     else:
         tujuan.parent.mkdir(parents=True, exist_ok=True)
         tujuan.symlink_to(sumber)
-        print(f"Tertaut: {tujuan} -> {sumber}")
+        print(f"{terjemah('Tertaut', 'Linked')}: {tujuan} -> {sumber}")
     if not aktifkan_extension(uuid):
-        print(f"{uuid} gagal diaktifkan; aktifkan lewat aplikasi Extensions setelah login ulang.", file=sys.stderr)
-    print("Versi terbaru termuat setelah logout/login (Wayland tidak bisa memuat ulang extension).")
+        print(terjemah(f"{uuid} gagal diaktifkan; aktifkan lewat aplikasi Extensions setelah login ulang.",
+                       f"{uuid} could not be enabled; enable it in Extensions after logging in again."), file=sys.stderr)
+    print(terjemah("Versi terbaru termuat setelah logout/login (Wayland tidak bisa memuat ulang extension).",
+                   "The latest version loads after logging out and back in (Wayland cannot reload extensions)."))
     return 0
 
 
@@ -371,18 +401,32 @@ def cmd_status():
     hooks = settings.get("hooks") or {}
     terpasang = [e for e in EVENT_CLAUDE if any(
         _milik_memo(h) for g in hooks.get(e, []) if isinstance(g, dict) for h in g.get("hooks", []))]
-    print(f"Claude Code : {len(terpasang)}/{len(EVENT_CLAUDE)} event"
-          + ("" if terpasang else "  (memo-pasang.py claude)"))
-    print(f"OpenCode    : {'terpasang' if PLUGIN_OPENCODE.exists() else 'belum  (memo-pasang.py opencode)'}")
+    if bahasa() == "en":
+        print(f"Claude Code : {len(terpasang)}/{len(EVENT_CLAUDE)} events"
+              + ("" if terpasang else "  (memo-pasang.py claude)"))
+        print(f"OpenCode    : {'installed' if PLUGIN_OPENCODE.exists() else 'not installed  (memo-pasang.py opencode)'}")
+    else:
+        print(f"Claude Code : {len(terpasang)}/{len(EVENT_CLAUDE)} event"
+              + ("" if terpasang else "  (memo-pasang.py claude)"))
+        print(f"OpenCode    : {'terpasang' if PLUGIN_OPENCODE.exists() else 'belum  (memo-pasang.py opencode)'}")
     tertaut = DIR_EXT.is_symlink() and DIR_EXT.resolve() == SUMBER_EXT.resolve()
-    print(f"Extension   : {'tertaut ke ' + str(SUMBER_EXT) if tertaut else 'belum  (memo-pasang.py extension)'}")
+    if bahasa() == "en":
+        print(f"Extension   : {'linked to ' + str(SUMBER_EXT) if tertaut else 'not installed  (memo-pasang.py extension)'}")
+    else:
+        print(f"Extension   : {'tertaut ke ' + str(SUMBER_EXT) if tertaut else 'belum  (memo-pasang.py extension)'}")
     kunci = DIR_KUNCI.is_symlink() and DIR_KUNCI.resolve() == SUMBER_KUNCI.resolve()
-    print(f"Layar kunci : {'tertaut ke ' + str(SUMBER_KUNCI) if kunci else 'belum  (memo-pasang.py kunci)'}")
+    if bahasa() == "en":
+        print(f"Lock screen : {'linked to ' + str(SUMBER_KUNCI) if kunci else 'not installed  (memo-pasang.py kunci)'}")
+    else:
+        print(f"Layar kunci : {'tertaut ke ' + str(SUMBER_KUNCI) if kunci else 'belum  (memo-pasang.py kunci)'}")
     for nama in LAYANAN:
         aktif = _systemctl("is-active", nama).stdout.strip()
         print(f"{nama:<22}: {aktif}")
     sambutan = (DIR_AUTOSTART / "memo-sambutan.desktop").exists() and not TANPA_SAMBUTAN.exists()
-    print(f"Sambutan    : {'terpasang' if sambutan else 'belum  (memo-pasang.py sambutan)'}")
+    if bahasa() == "en":
+        print(f"Greeting    : {'installed' if sambutan else 'not installed  (memo-pasang.py sambutan)'}")
+    else:
+        print(f"Sambutan    : {'terpasang' if sambutan else 'belum  (memo-pasang.py sambutan)'}")
     return 0
 
 

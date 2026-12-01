@@ -13,6 +13,17 @@ import { pikselRupa } from './rupa.js';
 
 export const hexRgb = h => h.match(/\w\w/g).map(x => parseInt(x, 16) / 255);
 
+// Satu "sel" gaya lembut: bulatan penuh (bukan blok siku) menggantikan
+// rectangle+fill di (px, py) selebar w x h — dipakai di semua pola,
+// aksesori, dan sprite supaya tampilannya konsisten halus/membulat.
+function selLembut(cr, px, py, w, h, rgba) {
+    const [r, g, b, a = 1] = rgba;
+    cr.setSourceRGBA(r, g, b, a);
+    cr.newSubPath();
+    cr.arc(px + w / 2, py + h / 2, Math.min(w, h) / 2 * 0.94, 0, 2 * Math.PI);
+    cr.fill();
+}
+
 // Jalur badan dalam kotak 120 x 72 (semua subjalur searah jarum jam, supaya
 // gabungannya terisi penuh dengan aturan nonzero).
 export function jalurBadan(cr, bentuk = 'pil', dx = 0, dy = 0) {
@@ -86,23 +97,17 @@ function gambarPola(cr, pola, rgb, bentuk) {
         }
         cr.fill();
     } else if (pola === 'gradasi') {
-        // Dither Bayer 2x2 makin rapat ke bawah (gaya piksel, tanpa alpha).
+        // Gradasi lembut makin pekat ke bawah: alpha bertahap per baris,
+        // bukan dither bersudut.
         for (let y = 30; y < 74; y += P) {
-            const rapat = (y - 30) / 44;
-            for (let x = 0; x < 120; x += P) {
-                const ambang = [[0, 0.5], [0.75, 0.25]][(y / P) % 2][(x / P) % 2];
-                if (rapat > ambang)
-                    cr.rectangle(x, y, P, P);
-            }
+            const alpha = Math.max(0, Math.min(1, (y - 30) / 44)) * 0.85;
+            cr.setSourceRGBA(lain[0], lain[1], lain[2], alpha);
+            cr.rectangle(0, y, 120, P);
+            cr.fill();
         }
-        cr.fill();
     } else if (pola === 'bintang') {
-        cr.setSourceRGBA(1, 0.95, 0.7, 0.85);
-        for (const [x, y] of [[16, 18], [102, 22], [24, 56], [96, 58], [60, 8], [8, 38], [112, 44]]) {
-            cr.rectangle(x - P, y, 3 * P, P);
-            cr.rectangle(x, y - P, P, 3 * P);
-        }
-        cr.fill();
+        for (const [x, y] of [[16, 18], [102, 22], [24, 56], [96, 58], [60, 8], [8, 38], [112, 44]])
+            selLembut(cr, x - P, y - P, 3 * P, 3 * P, [1, 0.95, 0.7, 0.85]);
     }
     cr.restore();
 }
@@ -110,33 +115,22 @@ function gambarPola(cr, pola, rgb, bentuk) {
 export function gambarNoda(cr, kotor, t = 0) {
     const tempat = [[8, 52], [22, 60], [96, 56], [108, 44], [14, 34], [102, 26], [40, 62], [80, 62], [6, 18], [112, 14]];
     const n = Math.min(tempat.length, Math.max(1, Math.round((kotor - 0.2) * 12)));
-    cr.setSourceRGBA(0.45, 0.3, 0.16, 0.9);
-    for (const [x, y] of tempat.slice(0, n)) {
-        cr.rectangle(x, y, 3 * P, 2 * P);
-        cr.rectangle(x + P, y + 2 * P, P, P);
-        cr.fill();
-    }
+    for (const [x, y] of tempat.slice(0, n))
+        selLembut(cr, x, y, 4 * P, 3 * P, [0.45, 0.3, 0.16, 0.9]);
     if (kotor >= 0.85) {
         for (let i = 0; i < 2; i++) {
             const x = Math.round((60 + 46 * Math.cos(t * 2.3 + i * 3)) / P) * P;
             const y = Math.round((12 + 8 * Math.sin(t * 3.1 + i)) / P) * P;
             // Lalat abu-abu terang supaya tampak di badan gelap.
-            cr.setSourceRGB(0.62, 0.64, 0.6);
-            cr.rectangle(x, y, 2 * P, P);
-            cr.fill();
-            cr.setSourceRGBA(0.92, 0.95, 1, 0.95);
-            cr.rectangle(x + (Math.floor(t * 12) % 2 ? -P : P), y - P, P, P);
-            cr.fill();
+            selLembut(cr, x, y, 2 * P, P, [0.62, 0.64, 0.6, 1]);
+            selLembut(cr, x + (Math.floor(t * 12) % 2 ? -P : P), y - P, P, P, [0.92, 0.95, 1, 0.95]);
         }
     }
 }
 
 export function gambarRupa(cr, opsi, ox = 0, oy = 0) {
-    for (const [x, y, [r, g, b]] of pikselRupa(opsi)) {
-        cr.setSourceRGB(r / 255, g / 255, b / 255);
-        cr.rectangle(ox + x * P, oy + y * P, P, P);
-        cr.fill();
-    }
+    for (const [x, y, [r, g, b]] of pikselRupa(opsi))
+        selLembut(cr, ox + x * P, oy + y * P, P, P, [r / 255, g / 255, b / 255, 1]);
 }
 
 // Badan saja (bentuk + warna + pola + bayangan) di kotak 120 x 72 mulai
@@ -189,22 +183,17 @@ export function gambarMemo(cr, x, y, { warna = 'hitam', mata = 'kotak', ekspresi
     }
 }
 
-// Kotak-kotak pixel-art dari daftar [gx, gy, [r, g, b]] (kisi P).
+// Titik-titik lembut dari daftar [gx, gy, [r, g, b]] (kisi P).
 export function gambarPiksel(cr, daftar) {
-    for (const [gx, gy, [r, g, b]] of daftar) {
-        cr.setSourceRGB(r / 255, g / 255, b / 255);
-        cr.rectangle(gx * P, gy * P, P, P);
-        cr.fill();
-    }
+    for (const [gx, gy, [r, g, b]] of daftar)
+        selLembut(cr, gx * P, gy * P, P, P, [r / 255, g / 255, b / 255, 1]);
 }
 
 function sprite(cr, x, y, pola, warna) {
     pola.forEach((baris, j) => [...baris].forEach((c, i) => {
         if (c !== '#')
             return;
-        cr.setSourceRGB(...warna(i, j));
-        cr.rectangle(x + i * P, y + j * P, P, P);
-        cr.fill();
+        selLembut(cr, x + i * P, y + j * P, P, P, [...warna(i, j), 1]);
     }));
 }
 
@@ -239,23 +228,25 @@ export function gambarTelur(cr, x, y, warna, retak = 0, rz = 0) {
     cr.translate(x, y);
     cr.rotate(rz * Math.PI / 180);
     cr.translate(-TELUR_L / 2, -TELUR_T);
+    // Siluet telur: tiap baris jadi satu pita penuh (bukan kotak-kotak
+    // lepas), lebar mengikuti lengkung yang sama seperti sebelumnya.
     for (let j = 0; j < 22; j++) {
         const t = (j - 13) / (j < 13 ? 13 : 9);
         const setengah = Math.floor(8.5 * Math.sqrt(Math.max(0, 1 - t * t)) + 0.3);
-        for (let i = 9 - setengah; i < 9 + setengah; i++) {
-            const tepi = i === 9 - setengah || i === 8 + setengah;
-            const b = !tepi && [[5, 6], [11, 4], [7, 12], [12, 15], [4, 16], [9, 19], [13, 9]].some(([bx, by]) =>
-                (i === bx || i === bx + 1) && (j === by || j === by + 1));
-            cr.setSourceRGB(...(tepi ? [0.72, 0.68, 0.6] : b ? bintik : [0.96, 0.93, 0.86]));
-            cr.rectangle(i * P, j * P, P, P);
-            cr.fill();
-        }
-    }
-    const garis = [[4, 9], [5, 10], [6, 9], [7, 10], [8, 9], [9, 10], [10, 9], [11, 10], [12, 9], [13, 10]];
-    cr.setSourceRGB(0.25, 0.22, 0.2);
-    for (const [i, j] of garis.slice(0, retak * 4)) {
-        cr.rectangle(i * P, j * P, P, P);
+        if (setengah <= 0)
+            continue;
+        cr.setSourceRGB(0.96, 0.93, 0.86);
+        cr.rectangle((9 - setengah) * P, j * P, 2 * setengah * P, P);
         cr.fill();
+        // Pendar tepi lembut di kedua sisi.
+        selLembut(cr, (9 - setengah) * P, j * P, P, P, [0.72, 0.68, 0.6, 1]);
+        selLembut(cr, (8 + setengah) * P, j * P, P, P, [0.72, 0.68, 0.6, 1]);
     }
+    // Bintik warna avatar: bulatan lembut, bukan blok 2x2 siku.
+    for (const [bx, by] of [[5, 6], [11, 4], [7, 12], [12, 15], [4, 16], [9, 19], [13, 9]])
+        selLembut(cr, bx * P, by * P, 2 * P, 2 * P, [...bintik, 1]);
+    const garis = [[4, 9], [5, 10], [6, 9], [7, 10], [8, 9], [9, 10], [10, 9], [11, 10], [12, 9], [13, 10]];
+    for (const [i, j] of garis.slice(0, retak * 4))
+        selLembut(cr, i * P, j * P, P, P, [0.25, 0.22, 0.2, 1]);
     cr.restore();
 }

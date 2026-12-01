@@ -3,13 +3,26 @@
 Layar sambutan untuk login dan menu daya, menggantikan `hallo-baban`
 (`~/.local/share/hallo-baban/` + extension `baban-power-greeting@local`).
 
-Layar penuh dan bergaya piksel. Island hitam di tepi atas layar membesar
-sampai memenuhi layar (Memo ikut membesar di dalamnya), lalu menyala jadi
-adegan: langit ber-dither menurut jam, bintang berkelip, bulan/matahari,
-siluet kota yang lampunya menyala atau padam, Memo besar di tengah, judul
-huruf piksel yang diketik, dan batang hitung mundur. Semua melangkah 12 kali
-per detik dan terkunci ke petak (±108 petak setinggi layar), gradasinya pakai
-dither Bayer — sama dengan aturan gerak piksel island.
+Layar penuh dan bergaya piksel, sengaja sederhana & tenang (bukan ramai):
+island hitam di tepi atas layar membesar sampai memenuhi layar (Memo ikut
+membesar di dalamnya), lalu menyala jadi adegan: langit gradasi lembut
+menurut jam, pendar lembut di sekeliling Memo, Memo besar di tengah, judul
+huruf piksel yang diketik, dan batang hitung mundur. Tidak ada kota/jendela
+berkedip, bintang, confetti, atau glitch. Semua melangkah 12 kali per detik
+dan terkunci ke petak (±108 petak setinggi layar), gradasinya pakai dither
+Bayer — sama dengan aturan gerak piksel island.
+
+Judul & anak judul tiap jenis bisa dikustom (sapaan agak agamis secara
+bawaan, mis. "Bismillahirrahmanirrahim" saat masuk, "Alhamdulillah" saat
+keluar/matikan) lewat `~/.config/memo/sambutan-pesan.json`:
+
+```json
+{ "masuk": { "judul": "...", "sub": "..." }, "keluar": { "judul": "...", "sub": "..." } }
+```
+
+Kunci jenis yang tidak ditulis di berkas itu memakai sapaan bawaan di
+`sambutan/layar.js` (`buatJenis`). Belum ada editor di Atur Memo untuk ini —
+berkasnya ditulis manual untuk sekarang.
 
 | Berkas | Isi |
 |---|---|
@@ -24,11 +37,11 @@ hasil antialias yang diperbesar).
 
 | Jenis | Kapan | Adegan | Penutup | Aksi gnome-session |
 |---|---|---|---|---|
-| `masuk` | autostart setelah login | langit menurut jam (pagi fajar, siang biru berawan, sore matahari synthwave, malam bulan), Memo bangun, konfeti, jam & tanggal | mengecil kembali jadi island | — |
-| `keluar` | Log Out | ikon logout di mata Memo, Memo melambai, hati melayang | iris menutup ke Memo, Memo berkedip | `Logout(1)` (tanpa dialog) |
-| `restart` | Restart | ikon restart, cincin berputar, Memo oleng lalu pusing, lampu kota berkedip | glitch lalu layar CRT padam | `RequestReboot()` |
-| `matikan` | Power Off | ikon daya, Memo mengantuk lalu tidur, Z, bintang jatuh, lampu kota padam satu per satu | layar CRT padam: pita → garis → titik | `RequestShutdown()` |
-| `tidur` | Suspend | Memo tertidur, Z, lampu kota meredup | larut ke gelap, mata Memo terakhir | `Suspend()` |
+| `masuk` | autostart setelah login | langit menurut jam, Memo bangun & menyapa, jam & tanggal | mengecil kembali jadi island | — |
+| `keluar` | Log Out | ikon logout di mata Memo, Memo melambai | iris menutup ke Memo, Memo berkedip | `Logout(1)` (tanpa dialog) |
+| `restart` | Restart | ikon restart, Memo kaget lalu berpikir | layar CRT padam: pita → garis → titik lembut | `RequestReboot()` |
+| `matikan` | Power Off | ikon daya, Memo mengantuk lalu tidur, Z | layar CRT padam: pita → garis → titik lembut | `RequestShutdown()` |
+| `tidur` | Suspend | Memo tertidur, Z | larut ke gelap, mata Memo terakhir | `Suspend()` |
 
 Esc membatalkan — juga selagi animasi penutup belum selesai (penutup apa pun
 berganti jadi island yang mengecil, desktop kembali). Klik atau tombol lain

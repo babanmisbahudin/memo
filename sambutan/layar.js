@@ -1,16 +1,22 @@
-// Adegan layar penuh sambutan Memo, digambar seperti game piksel.
+// Adegan layar penuh sambutan Memo, digambar seperti game piksel — versi
+// sederhana & lembut (tanpa kota, bintang, confetti, glitch): langit
+// gradasi lembut menurut jam, pendar lembut di sekeliling Memo, Memo besar
+// di tengah, dan teks huruf piksel yang diketik.
 //
 // Island hitam di tepi atas layar membesar sampai memenuhi layar (Memo ikut
-// membesar di dalamnya), lalu menyala jadi adegan: langit ber-dither, bintang
-// berkelip, bulan/matahari menurut jam, siluet kota yang lampunya menyala
-// atau padam, Memo besar di tengah, dan teks huruf piksel yang diketik.
-// Tiap jenis punya penutup sendiri:
+// membesar di dalamnya). Tiap jenis punya penutup sendiri:
 //
 //   island  mengecil kembali jadi island (login, dan semua yang dibatalkan)
 //   iris    lingkaran menutup ke arah Memo, Memo berkedip (logout)
-//   crt     layar TV tabung padam: pepat jadi garis, jadi titik (shutdown;
-//           restart didahului glitch)
+//   crt     layar TV tabung padam: pepat jadi garis, jadi titik (restart &
+//           shutdown)
 //   larut   melarut ke gelap petak demi petak, mata Memo terakhir (suspend)
+//
+// Judul & anak judul tiap jenis (sapaan, bisa agak agamis: "Bismillah",
+// "Alhamdulillah", ...) bisa dikustom lewat berkas
+// ~/.config/memo/sambutan-pesan.json, bentuknya:
+//   { "masuk": { "judul": "...", "sub": "..." }, "keluar": {...}, ... }
+// Kunci yang tidak ditulis memakai bawaan di bawah.
 //
 // Gaya piksel (lihat extension/gerakPola.js): semua melangkah 12 kali per
 // detik, posisi dikunci ke petak, putaran per 10 derajat, gradasi memakai
@@ -35,7 +41,6 @@ const langkahDari = t => Math.floor(t / MS_LANGKAH);
 
 // Lama island membesar memenuhi layar, dalam langkah.
 export const PEMBUKA = 8;
-const GLITCH = 4;
 const LANGKAH_TUTUP = { island: 8, batal: 6, iris: 12, crt: 11, larut: 10 };
 const PENUTUP_GELAP = ['iris', 'crt', 'larut'];
 
@@ -50,25 +55,18 @@ const HALUS = 4;
 
 const HITAM = [0, 0, 0];
 const PUTIH = [255, 255, 255];
-const WARNA_BINTANG = [[66, 68, 92], [150, 155, 190], [255, 255, 255]];
-const WARNA_KONFETI = [[255, 213, 74], [255, 126, 182], [126, 231, 135], [150, 210, 255], [210, 168, 255]];
 const TEKS_SUB = [176, 179, 192];
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus',
     'September', 'Oktober', 'November', 'Desember'];
 
-// Langit menurut jam: gradasi dasar (atas, bawah), warna cahaya cakrawala,
-// benda langit, awan, kerapatan bintang, dan kegelapan bayangan judul.
+// Langit menurut jam: gradasi dasar (atas, bawah) dan kegelapan bayangan judul.
 const LANGIT = {
-    pagi: { dasar: [[14, 20, 52], [72, 52, 94]], warna: [255, 170, 90], benda: 'matahari',
-        awan: [178, 142, 180], bintang: 0.15, bayangan: 0.35 },
-    siang: { dasar: [[10, 36, 84], [36, 92, 160]], warna: [110, 170, 240], benda: 'matahari',
-        awan: [214, 228, 246], bintang: 0, bayangan: 0.3 },
-    sore: { dasar: [[22, 14, 48], [110, 44, 86]], warna: [255, 120, 90], benda: 'senja',
-        awan: null, bintang: 0.35, bayangan: 0.4 },
-    malam: { dasar: [[0, 0, 0], [8, 8, 26]], warna: [130, 110, 255], benda: 'bulan',
-        awan: null, bintang: 1, bayangan: 0.55 },
+    pagi: { dasar: [[14, 20, 52], [72, 52, 94]], bayangan: 0.35 },
+    siang: { dasar: [[10, 36, 84], [36, 92, 160]], bayangan: 0.3 },
+    sore: { dasar: [[22, 14, 48], [110, 44, 86]], bayangan: 0.4 },
+    malam: { dasar: [[0, 0, 0], [8, 8, 26]], bayangan: 0.55 },
 };
 
 export { bagianHari };
@@ -79,60 +77,79 @@ export function waktuSekarang() {
         tanggal: d.get_day_of_month(), bulan: d.get_month() };
 }
 
+// Sapaan tiap jenis bisa dikustom lewat berkas konfigurasi; lihat komentar
+// berkas di atas. Gagal baca/format salah -> dianggap tidak ada kustomisasi.
+function pesanKustom() {
+    try {
+        const path = `${GLib.get_user_config_dir()}/memo/sambutan-pesan.json`;
+        if (!GLib.file_test(path, GLib.FileTest.EXISTS))
+            return {};
+        const [ok, isi] = GLib.file_get_contents(path);
+        if (!ok)
+            return {};
+        const d = JSON.parse(new TextDecoder().decode(isi));
+        return d && typeof d === 'object' ? d : {};
+    } catch (_e) {
+        return {};
+    }
+}
+
 // Tiap jenis: teks, langit, warna cahaya, ekspresi & gerak Memo sepanjang
-// waktu (ms sejak tampil), efek, perilaku lampu kota, lama tampil sebelum
-// aksi berjalan sendiri, dan penutupnya.
+// waktu (ms sejak tampil), efek kecil, lama tampil sebelum aksi berjalan
+// sendiri, dan penutupnya.
 function buatJenis(jenis, waktu) {
     const bagian = bagianHari(waktu.jam);
     const langit = LANGIT[bagian];
     const dua = n => String(n).padStart(2, '0');
     const daftar = {
         masuk: {
-            ...langit,
-            judul: 'Hallo, Baban!', sub: `Selamat ${bagian}, semoga harimu menyenangkan.`,
+            ...langit, warna: [150, 210, 255],
+            judul: 'Bismillahirrahmanirrahim', sub: `Selamat ${bagian}, Baban. Semoga harimu berkah.`,
             info: `${dua(waktu.jam)}:${dua(waktu.menit)} · ${HARI[waktu.hari]}, ${waktu.tanggal} ${BULAN[waktu.bulan - 1]}`,
-            petunjuk: 'klik untuk mulai',
             ekspresi: [[0, 'tidur'], [800, 'senang']],
-            gerak: [[700, 'bangun'], [1500, 'sapa'], [2600, 'lompat'], [3400, 'kedip']],
-            efek: [['konfeti', 1500, 30], ['konfeti', 2600, 16]],
-            lampu: 'nyala', ombak: true, lama: 4300, penutup: 'island',
+            gerak: [[700, 'bangun'], [1500, 'sapa'], [2400, 'kedip']],
+            efek: [], lama: 3200, penutup: 'island',
         },
         keluar: {
             ...langit, warna: [88, 166, 255],
-            judul: 'Sampai nanti, Baban', sub: 'Memo jaga laptopnya. Login lagi ya.',
+            judul: 'Alhamdulillah', sub: 'Sampai jumpa, Baban. Jangan lupa sholatnya ya.',
             ekspresi: [[0, 'logout'], [1000, 'senang']],
-            gerak: [[700, 'kaget'], [1100, 'sapa'], [2200, 'angguk'], [2800, 'sapa']],
-            efek: [['hati', 1200]],
-            lampu: 'tetap', lama: 3500, penutup: 'iris',
+            gerak: [[700, 'kaget'], [1100, 'sapa'], [2000, 'angguk']],
+            efek: [], lama: 2800, penutup: 'iris',
         },
         restart: {
             ...langit, warna: [240, 180, 41],
-            judul: 'Restart sebentar', sub: 'Memo segera kembali, Baban.',
-            ekspresi: [[0, 'restart'], [1200, 'berpikir']],
-            gerak: [[700, 'kaget'], [1300, 'oleng'], [2400, 'pusing']],
-            efek: [['putaran', 800]],
-            lampu: 'kedip', lama: 3500, penutup: 'crt', glitch: true,
+            judul: 'Bismillah', sub: 'Memo restart sebentar, Baban.',
+            ekspresi: [[0, 'restart'], [1100, 'berpikir']],
+            gerak: [[700, 'kaget'], [1300, 'angguk']],
+            efek: [], lama: 2400, penutup: 'crt',
         },
         matikan: {
             ...LANGIT.malam, warna: [160, 120, 255],
-            judul: 'Selamat istirahat, Baban', sub: 'Memo matikan laptopnya dulu.',
+            judul: 'Alhamdulillah', sub: 'Memo matikan laptopnya. Selamat istirahat, Baban.',
             ekspresi: [[0, 'shutdown'], [1100, 'netral'], [2000, 'tidur']],
-            gerak: [[700, 'kaget'], [1300, 'angguk'], [2100, 'angguk']],
-            efek: [['z', 2200], ['bintangJatuh', 900]],
-            lampu: 'padam', lama: 3900, penutup: 'crt',
+            gerak: [[700, 'kaget'], [1300, 'angguk']],
+            efek: [['z', 2100]], lama: 3000, penutup: 'crt',
         },
         tidur: {
-            ...LANGIT.malam, warna: [100, 130, 255], bintang: 0.8,
-            judul: 'Tidur sebentar', sub: 'Memo ikut tidur. Bangunkan kapan saja.',
+            ...LANGIT.malam, warna: [100, 130, 255],
+            judul: 'Bismillah', sub: 'Memo ikut istirahat sebentar, Baban.',
             ekspresi: [[0, 'netral'], [900, 'tidur']],
             gerak: [[700, 'kaget'], [1000, 'angguk']],
-            efek: [['z', 1200], ['bintangJatuh', 1000]],
-            lampu: 'redup', lama: 2900, penutup: 'larut',
+            efek: [['z', 1200]], lama: 2400, penutup: 'larut',
         },
     };
     const J = daftar[jenis];
-    if (J)
+    if (J) {
+        const kustom = pesanKustom()[jenis];
+        if (kustom && typeof kustom === 'object') {
+            if (typeof kustom.judul === 'string' && kustom.judul)
+                J.judul = kustom.judul;
+            if (typeof kustom.sub === 'string' && kustom.sub)
+                J.sub = kustom.sub;
+        }
         J.petunjuk ??= 'Esc batal · klik untuk lanjut';
+    }
     return J;
 }
 
@@ -161,24 +178,6 @@ function matriksBayer(n) {
 const BAYER4 = matriksBayer(4).flat();
 const BAYER8 = matriksBayer(8).flat();
 const ambang = (x, y) => (BAYER4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
-
-// Acak yang bisa diulang (mulberry32) dan cincang dua bilangan -> [0, 1).
-function acak(benih) {
-    let a = benih >>> 0;
-    return () => {
-        a = (a + 0x6D2B79F5) >>> 0;
-        let t = Math.imul(a ^ (a >>> 15), a | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-function cincang(a, b) {
-    let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35);
-    h ^= h >>> 13;
-    h = Math.imul(h, 0x27d4eb2f);
-    h ^= h >>> 16;
-    return (h >>> 0) / 4294967296;
-}
 
 // Papan piksel: satu sel = satu petak adegan, RGBA, ditempel ke Cairo lewat
 // GdkPixbuf lalu diperbesar dengan filter nearest.
@@ -257,7 +256,7 @@ export class Layar {
     // `dari`: Layar lama (ukuran jendela berubah) — keadaan penutupnya dibawa.
     // `tinggiMemo`: pusat wajah Memo sebagai bagian tinggi layar (latar
     // layar login menaruhnya lebih tinggi, di atas kartu sandi & jam).
-    constructor(jenis, { lebar, tinggi, waktu = waktuSekarang(), benih = 20261018, dari = null, tinggiMemo = 0.4 }) {
+    constructor(jenis, { lebar, tinggi, waktu = waktuSekarang(), dari = null, tinggiMemo = 0.4 }) {
         this.jenis = jenis;
         this.J = buatJenis(jenis, waktu);
         if (!this.J)
@@ -288,12 +287,6 @@ export class Layar {
         const [atas, bawah] = this.J.dasar;
         this.warnaDasar = [0, 1, 2, 3, 4].map(i => campur(atas, bawah, i / 4));
 
-        const r = acak(benih);
-        this._siapkanBintang(r);
-        this._siapkanKota(r);
-        this._siapkanKonfeti(r);
-        this._siapkanAwan(r);
-
         this.tutupPada = dari?.tutupPada ?? null;
         this.cara = dari?.cara ?? null;
         this._ekspresiTutup = dari?._ekspresiTutup ?? [];
@@ -315,8 +308,6 @@ export class Layar {
             this._gerakTutup = [[k(5), 'kedip']];
         } else if (this.cara === 'island') {
             this._gerakTutup = [[t, 'sapa']];
-        } else if (this.cara === 'crt' && this.J.glitch) {
-            this._gerakTutup = [[t, 'kaget']];
         }
         return true;
     }
@@ -324,7 +315,7 @@ export class Layar {
     get langkahTutup() {
         if (this.cara === null)
             return Infinity;
-        return LANGKAH_TUTUP[this.cara] + (this.cara === 'crt' && this.J.glitch ? GLITCH : 0);
+        return LANGKAH_TUTUP[this.cara];
     }
 
     // Penutup selesai: sesudah ini layar hitam (gelapAkhir) atau kosong.
@@ -368,10 +359,7 @@ export class Layar {
             this._iris(cr, kT);
             break;
         case 'crt':
-            if (this.J.glitch && kT < GLITCH)
-                this._glitch(cr, kT, f);
-            else
-                this._crt(cr, kT - (this.J.glitch ? GLITCH : 0));
+            this._crt(cr, kT);
             break;
         case 'larut':
             this._larut(cr, kT);
@@ -390,24 +378,10 @@ export class Layar {
         const nyala = batas((f - PEMBUKA + 1) / 6, 0, 1) * batas((pulau - 0.35) / 0.5, 0, 1);
         if (nyala > 0) {
             this._langit(P, f, nyala);
-            this._bintang(P, f);
-            this._bendaLangit(P, f, nyala);
-            if (J.awan && nyala >= 0.7)
-                this._awan(P, f);
             for (const [nama, t0] of J.efek) {
-                if (nama === 'bintangJatuh')
-                    this._bintangJatuh(P, t, t0);
-            }
-            this._kota(P, t, f, nyala);
-            for (const [nama, t0] of J.efek) {
-                if (nama === 'hati')
-                    this._hati(P, t, t0);
-                else if (nama === 'z')
+                if (nama === 'z')
                     this._z(P, t, t0);
-                else if (nama === 'putaran')
-                    this._putaran(P, t, t0, f);
             }
-            this._konfeti(P, t);
             // Login tidak menjalankan aksi apa pun: jam & tanggal di tempat batang.
             if (!J.info)
                 this._batang(P, t, f);
@@ -431,26 +405,23 @@ export class Layar {
         cr.paint();
     }
 
-    // --- Langit -------------------------------------------------------------
+    // --- Langit: gradasi lembut + pendar lembut di sekeliling Memo ---------
 
     _langit(P, f, nyala) {
         const { kol, bar, mx, my } = this;
         const pal = this.cahaya, dasar = this.warnaDasar;
         const d = P.data;
-        // Gradasi dasar ber-dither + cahaya cakrawala dari bawah tengah +
-        // pendar di sekeliling Memo, bernapas pelan (±6% tiap 3 detik).
-        // Saat menyala/padam, petak muncul berurutan menurut matriks Bayer.
+        // Gradasi dasar ber-dither + pendar lembut di sekeliling Memo saja
+        // (bukan kubah sebesar layar), bernapas pelan. Saat menyala/padam,
+        // petak muncul berurutan menurut matriks Bayer.
         const napas = 0.94 + 0.06 * Math.sin(f * 2 * Math.PI / 36);
-        const gx = kol / 2, gy = bar * 1.05, rx = kol * 0.6, ry = bar * 0.62;
-        const hrx = this.mataL * 1.6, hry = this.mataT * 3;
+        const hrx = this.mataL * 2.2, hry = this.mataT * 4.2;
         for (let y = 0; y < bar; y++) {
             for (let x = 0; x < kol; x++) {
                 if (nyala < 1 && BAYER8[((y & 7) << 3) | (x & 7)] / 64 >= nyala)
                     continue;
-                const ax = (x - gx) / rx, ay = (y - gy) / ry;
                 const hx = (x - mx) / hrx, hy = (y - my) / hry;
-                const g = Math.max(1 - Math.sqrt(ax * ax + ay * ay),
-                    (1 - Math.sqrt(hx * hx + hy * hy)) * 0.5) * nyala * napas;
+                const g = Math.max(0, 1 - Math.sqrt(hx * hx + hy * hy)) * nyala * napas * 0.6;
                 const w = dasar[Math.min(4, Math.floor(y / bar * 4 + ambang(x, y)))];
                 const lv = g > 0 ? Math.min(4, Math.floor(g * 4 + ambang(x, y))) : 0;
                 const c = lv > 0 ? pal[lv - 1] : HITAM;
@@ -462,255 +433,7 @@ export class Layar {
         }
     }
 
-    _siapkanBintang(r) {
-        const n = Math.round(this.kol * this.bar / 150 * this.J.bintang);
-        this.bintang = [];
-        for (let coba = 0; coba < n * 4 && this.bintang.length < n; coba++) {
-            const x = Math.floor(r() * this.kol);
-            const y = Math.floor(r() * this.bar * 0.8);
-            const dx = (x - this.mx) / (this.mataL * 1.9), dy = (y - this.my) / (this.mataT * 3.6);
-            if (dx * dx + dy * dy < 1)
-                continue;
-            if (y > this.bar * 0.55 && Math.abs(x - this.kol / 2) < this.kol * 0.36)
-                continue;
-            this.bintang.push({ x, y, periode: 10 + Math.floor(r() * 20), fase: Math.floor(r() * 30),
-                plus: r() < 0.18, muncul: PEMBUKA + Math.floor(r() * 14) });
-        }
-    }
-
-    _bintang(P, f) {
-        for (const b of this.bintang) {
-            if (f < b.muncul)
-                continue;
-            const q = ((f + b.fase) % b.periode) / b.periode;
-            const lv = Math.min(2, Math.floor((1 - Math.abs(2 * q - 1)) * 3));
-            P.titik(b.x, b.y, WARNA_BINTANG[lv]);
-            if (b.plus && lv === 2) {
-                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
-                    P.titik(b.x + dx, b.y + dy, WARNA_BINTANG[1]);
-            }
-        }
-    }
-
-    _siapkanAwan(r) {
-        this.awan = Array.from({ length: 3 }, (_, i) => ({
-            x: Math.floor(r() * this.kol), y: Math.round(this.bar * (0.07 + i * 0.065)),
-            s: 1 + Math.floor(r() * 2), laju: 3 + Math.floor(r() * 3),
-        }));
-    }
-
-    _awan(P, f) {
-        const w = this.J.awan;
-        const bayang = campur(w, this.J.dasar[1], 0.45);
-        const rentang = this.kol + 30;
-        for (const a of this.awan) {
-            const x = ((a.x + Math.floor(f / a.laju)) % rentang + rentang) % rentang - 15;
-            const s = a.s;
-            // Bentuk yang sama digambar dua kali: bayangan, lalu awan satu petak di atasnya.
-            for (const [dy, warna] of [[0, bayang], [-1, w]]) {
-                const y = a.y + dy;
-                P.bulat(x, y, 2 * s, warna);
-                P.bulat(x + 3 * s, y - s, 3 * s, warna);
-                P.bulat(x + 6 * s, y, 2 * s, warna);
-                P.kotak(x, y, 6 * s, 2 * s + 1, warna);
-            }
-        }
-    }
-
-    _bendaLangit(P, f, nyala) {
-        const { kol, bar } = this;
-        const benda = this.J.benda;
-        const pendar = (cx, cy, r, w, kuat) => {
-            for (let dy = -r; dy <= r; dy++) {
-                for (let dx = -r; dx <= r; dx++) {
-                    const g = (1 - Math.sqrt(dx * dx + dy * dy) / r) * kuat * nyala;
-                    if (g > ambang(cx + dx, cy + dy))
-                        P.titik(cx + dx, cy + dy, w);
-                }
-            }
-        };
-        if (nyala < 0.5)
-            return;
-        if (benda === 'bulan') {
-            const cx = Math.round(kol * 0.8), cy = Math.round(bar * 0.2);
-            const r = Math.max(5, Math.round(bar * 0.08));
-            pendar(cx, cy, r * 2 + 2, redup(this.J.warna, 0.2), 0.9);
-            const ox = Math.round(r * 0.55), oy = -Math.round(r * 0.3), r2 = r * 0.9;
-            for (let dy = -r; dy <= r; dy++) {
-                for (let dx = -r; dx <= r; dx++) {
-                    if (dx * dx + dy * dy > (r + 0.5) ** 2)
-                        continue;
-                    const k = (dx - ox) ** 2 + (dy - oy) ** 2;
-                    if (k <= r2 * r2)
-                        continue;
-                    // Tepi dalam sabit sedikit lebih gelap, plus dua kawah.
-                    const tepi = k < (r2 + 1.6) ** 2;
-                    P.titik(cx + dx, cy + dy, tepi ? [214, 200, 160] : [246, 236, 196]);
-                }
-            }
-            P.titik(cx - Math.round(r * 0.6), cy + Math.round(r * 0.1), [214, 200, 160]);
-            P.titik(cx - Math.round(r * 0.3), cy + Math.round(r * 0.55), [214, 200, 160]);
-        } else if (benda === 'matahari') {
-            const cx = Math.round(kol * 0.8), cy = Math.round(bar * 0.2);
-            const r = Math.max(4, Math.round(bar * 0.055));
-            pendar(cx, cy, r * 3, redup(this.J.warna, 0.22), 0.7);
-            P.bulat(cx, cy, r, [255, 170, 40]);
-            P.bulat(cx, cy, r - 1, [255, 214, 92]);
-            const fase = Math.floor(f / 6) % 2;
-            for (let k = 0; k < 8; k++) {
-                const a = (k * 45 + fase * 22.5) * Math.PI / 180;
-                const panjang = k % 2 ? 2 : 3;
-                for (let d = r + 2; d < r + 2 + panjang; d++)
-                    P.titik(cx + Math.round(Math.cos(a) * d), cy + Math.round(Math.sin(a) * d), [255, 196, 64]);
-            }
-        } else if (benda === 'senja') {
-            // Matahari terbenam bergaris ala synthwave, separuh di balik kota.
-            const cx = Math.round(kol * 0.8), cy = Math.round(bar * 0.82);
-            const r = Math.max(8, Math.round(bar * 0.12));
-            pendar(cx, cy, r * 2, redup(this.J.warna, 0.25), 0.8);
-            const geser = Math.floor(f / 2) % 6;
-            for (let dy = -r; dy <= r; dy++) {
-                if (dy > 0 && ((dy - geser) % 6 + 6) % 6 < 1 + Math.floor(dy * 2 / r))
-                    continue;
-                const w = campur([255, 222, 100], [255, 78, 140], (dy + r) / (2 * r));
-                const dx = Math.floor(Math.sqrt((r + 0.5) ** 2 - dy * dy));
-                P.kotak(cx - dx, cy + dy, 2 * dx + 1, 1, w);
-            }
-        }
-    }
-
-    _bintangJatuh(P, t, t0) {
-        if (t < t0)
-            return;
-        const k0 = langkahDari(t - t0);
-        const n = Math.floor(k0 / 20), k = k0 % 20;
-        if (k > 10)
-            return;
-        const kepalaX = Math.round(this.kol * (0.06 + 0.45 * cincang(n, 1))) + k * 3;
-        const kepalaY = Math.round(this.bar * (0.04 + 0.16 * cincang(n, 2))) + Math.round(k * 1.5);
-        const ekor = [PUTIH, [200, 210, 255], [140, 150, 205], [92, 98, 145], [60, 62, 96]];
-        for (let s = 14; s >= 0; s--)
-            P.titik(kepalaX - s, kepalaY - Math.round(s / 2), ekor[Math.floor(s / 3)]);
-    }
-
-    // --- Kota ---------------------------------------------------------------
-
-    _siapkanKota(r) {
-        this.gedung = [];
-        this.jendela = [];
-        this.antena = [];
-        // Lapis 0 di belakang (lebih tinggi, lebih terang, tanpa jendela),
-        // lapis 1 di depan dengan jendela.
-        for (const [lapis, tMin, tMaks] of [[0, 0.08, 0.17], [1, 0.04, 0.12]]) {
-            let x = -Math.floor(r() * 4);
-            while (x < this.kol) {
-                const l = 4 + Math.floor(r() * (lapis ? 9 : 7));
-                const t = Math.round(this.bar * (tMin + r() * (tMaks - tMin)));
-                const g = { x, l, t, lapis, atap: r() };
-                this.gedung.push(g);
-                if (lapis === 1) {
-                    for (let wx = x + 1; wx < x + l - 1; wx += 2) {
-                        for (let wy = this.bar - t + 2; wy < this.bar - 1; wy += 3)
-                            this.jendela.push({ x: wx, y: wy, kunci: r(), hangat: r() < 0.8, id: this.jendela.length });
-                    }
-                }
-                if (g.atap > 0.82 && t > 6)
-                    this.antena.push({ x: x + Math.floor(l / 2), t, tinggi: 3 + Math.floor(r() * 3), fase: Math.floor(r() * 16) });
-                x += l + (r() < 0.3 ? 1 : 0);
-            }
-        }
-    }
-
-    _lampu(j, t, f) {
-        const maju = batas((t - 800) / Math.max(1, this.J.lama - 1200), 0, 1);
-        switch (this.J.lampu) {
-        case 'nyala':
-            return j.kunci < 0.12 + 0.43 * maju;
-        case 'tetap':
-            return (j.kunci < 0.45) !== (cincang(j.id, Math.floor(f / 14)) < 0.05);
-        case 'kedip':
-            return cincang(j.id, Math.floor(f / 3)) < 0.42;
-        case 'padam':
-            return j.kunci < 0.55 * (1 - maju);
-        case 'redup':
-            return j.kunci < 0.04 + 0.32 * (1 - maju);
-        }
-        return false;
-    }
-
-    _kota(P, t, f, nyala) {
-        const { bar } = this;
-        const w = this.J.warna;
-        const warnaGedung = [campur([18, 18, 30], w, 0.1), campur([7, 7, 13], w, 0.045)];
-        const kaca = campur(warnaGedung[1], PUTIH, 0.05);
-        const hangat = [242, 196, 112], sejuk = [150, 196, 246];
-        // Kota tumbuh dari bawah selagi adegan menyala.
-        const naik = t2 => Math.round(t2 * nyala);
-        for (const g of this.gedung) {
-            const t2 = naik(g.t);
-            P.kotak(g.x, bar - t2, g.l, t2, warnaGedung[g.lapis]);
-            if (g.atap < 0.25 && g.l >= 6)
-                P.kotak(g.x + 1, bar - t2 - 2, g.l - 2, 2, warnaGedung[g.lapis]);
-        }
-        for (const a of this.antena) {
-            const atas = bar - naik(a.t) - a.tinggi;
-            P.kotak(a.x, atas, 1, a.tinggi, warnaGedung[0]);
-            if ((f + a.fase) % 16 < 3)
-                P.titik(a.x, atas - 1, [255, 84, 84]);
-        }
-        if (nyala < 1)
-            return;
-        for (const j of this.jendela)
-            P.titik(j.x, j.y, this._lampu(j, t, f) ? (j.hangat ? hangat : sejuk) : kaca);
-    }
-
-    // --- Efek ---------------------------------------------------------------
-
-    _siapkanKonfeti(r) {
-        this.konfeti = [];
-        for (const [nama, t0, n] of this.J.efek) {
-            if (nama !== 'konfeti')
-                continue;
-            for (let i = 0; i < n; i++) {
-                this.konfeti.push({ t0, x: this.mx + (r() - 0.5) * this.mataL * 1.2, y: this.my - this.mataT + r() * 6,
-                    vx: (r() - 0.5) * 6, vy: -(2 + r() * 4), w: WARNA_KONFETI[Math.floor(r() * 5)],
-                    bintang: r() < 0.25, fase: Math.floor(r() * 4) });
-            }
-        }
-    }
-
-    _konfeti(P, t) {
-        for (const c of this.konfeti) {
-            if (t < c.t0)
-                continue;
-            const k = langkahDari(t - c.t0);
-            if (k > 26 || (k > 21 && k % 2))
-                continue;
-            const x = Math.round(c.x + c.vx * k), y = Math.round(c.y + c.vy * k + 0.16 * k * k);
-            if (c.bintang)
-                P.sprite(SPRITE.bintang.baris, x - 1, y - 1, c.w);
-            else if ((k + c.fase) % 4 < 2)
-                P.kotak(x, y, 2, 1, c.w);
-            else
-                P.kotak(x, y, 1, 2, c.w);
-        }
-    }
-
-    // Hati melayang dari kiri-kanan Memo bergantian, tiap setengah detik.
-    _hati(P, t, t0) {
-        const k0 = langkahDari(t - t0);
-        if (k0 < 0)
-            return;
-        const warna = hexKeRgb(SPRITE.hati.warna);
-        for (let n = Math.max(0, Math.floor((k0 - 18) / 6)); n <= Math.floor(k0 / 6); n++) {
-            const k = k0 - n * 6;
-            if (k > 17 || k === 13 || k === 15)
-                continue;
-            const sisi = n % 2 ? 1 : -1;
-            const x = this.mx + sisi * (this.mataL + 7 + (n * 5) % 9) + (Math.floor(k / 3) % 2 ? sisi : 0) - 2;
-            P.sprite(SPRITE.hati.baris, x, this.my + 4 - k, warna);
-        }
-    }
+    // --- Efek kecil -----------------------------------------------------------
 
     // Huruf Z naik dari atas mata kanan Memo, membesar di tengah jalan.
     _z(P, t, t0) {
@@ -726,22 +449,6 @@ export class Layar {
             const besar = k >= 8;
             P.sprite(besar ? HURUF.Z : SPRITE.z.baris, this.mx + this.mataL - 2 + Math.floor(k / 2) + (Math.floor(k / 4) % 2),
                 this.my - this.mataT - 3 - k - (besar ? 3 : 0), warna);
-        }
-    }
-
-    // Cincin enam belas petak berputar searah jarum jam mengelilingi Memo,
-    // kepalanya terang dengan ekor yang meredup.
-    _putaran(P, t, t0, f) {
-        if (t < t0)
-            return;
-        const n = 16, kepala = f % n;
-        const rx = this.mataL * 1.45, ry = this.mataT * 2.6;
-        const w = this.J.warna;
-        for (let i = 0; i < n; i++) {
-            const a = (i / n) * 2 * Math.PI - Math.PI / 2;
-            const d = (kepala - i + n) % n;
-            const warna = d === 0 ? campur(w, PUTIH, 0.5) : redup(w, [1, 0.75, 0.55][d - 1] ?? 0.3);
-            P.kotak(this.mx + Math.round(Math.cos(a) * rx) - 1, this.my + Math.round(Math.sin(a) * ry) - 1, 3, 2, warna);
         }
     }
 
@@ -868,25 +575,18 @@ export class Layar {
         const uJ = this.uJudul, uS = this.uSub, uK = this.uKecil;
         const tengah = (teks, u) => Math.round((lebar - lebarTeks(teks, u)) / 2);
 
-        // Judul: mesin ketik dua huruf per langkah, huruf baru meloncat.
+        // Judul: mesin ketik dua huruf per langkah, kursor berkedip di akhir.
         const tJudul = 1000;
         const kJ = langkahDari(t - tJudul);
         if (kJ < 0)
             return;
         const huruf = [...J.judul];
-        const akhirJ = Math.ceil(huruf.length / 2) - 1;
         const jumlah = Math.min(huruf.length, (kJ + 1) * 2);
         const yJ = Math.round(tinggi * 0.6);
         const xJ = tengah(J.judul, uJ);
-        const geser = i => {
-            if (kJ === Math.floor(i / 2))
-                return -1;
-            // Ombak: huruf meloncat bergiliran dari kiri ke kanan.
-            const o = kJ - akhirJ - 6 - i;
-            return J.ombak && o >= 0 && o % 20 < 2 ? -1 : 0;
-        };
-        tulisTeks(cr, J.judul, xJ + uJ, yJ + uJ, uJ, [...redup(J.warna, J.bayangan), 1], { jumlah, geser });
-        tulisTeks(cr, J.judul, xJ, yJ, uJ, [...PUTIH, 1], { jumlah, geser });
+        tulisTeks(cr, J.judul, xJ + uJ, yJ + uJ, uJ, [...redup(J.warna, J.bayangan), 1], { jumlah });
+        tulisTeks(cr, J.judul, xJ, yJ, uJ, [...PUTIH, 1], { jumlah });
+        const akhirJ = Math.ceil(huruf.length / 2) - 1;
         if (jumlah < huruf.length || (kJ - akhirJ < 10 && kJ % 4 < 2)) {
             const xk = xJ + lebarTeks(huruf.slice(0, jumlah).join(''), uJ) + uJ;
             cr.setSourceRGB(...J.warna.map(v => v / 255));
@@ -963,36 +663,9 @@ export class Layar {
         tempelPetak(cr, L.keSurface(), this.S);
     }
 
-    _glitch(cr, k, f) {
-        const { S, kol, bar, lebar } = this;
-        this._tempel(cr);
-        const w = this.J.warna.map(v => v / 255);
-        for (let b = 0; b < 6 + k * 3; b++) {
-            const y0 = Math.floor(cincang(b, f) * bar), h = 1 + Math.floor(cincang(b, f + 7) * 6);
-            const dx = Math.round((cincang(b, f + 3) - 0.5) * 16 * (k + 1));
-            cr.save();
-            cr.rectangle(0, y0 * S, lebar, h * S);
-            cr.clip();
-            cr.setSourceRGB(0, 0, 0);
-            cr.paint();
-            cr.setSourceSurface(this.bingkai, dx * S, 0);
-            cr.getSource().setFilter(Cairo.Filter.NEAREST);
-            cr.paint();
-            if (cincang(b, f + 11) < 0.35) {
-                cr.setSourceRGBA(...(cincang(b, f + 13) < 0.5 ? w : [0.3, 0.9, 1]), 0.35);
-                cr.paint();
-            }
-            cr.restore();
-        }
-        // Beberapa petak putih acak, seperti sinyal rusak.
-        cr.setSourceRGB(1, 1, 1);
-        for (let i = 0; i < 10 + k * 8; i++) {
-            cr.rectangle(Math.floor(cincang(i, f + 17) * kol) * S, Math.floor(cincang(i, f + 19) * bar) * S,
-                S * (1 + Math.floor(cincang(i, f + 23) * 4)), S);
-        }
-        cr.fill();
-    }
-
+    // Layar TV tabung padam: gambar dipepatkan jadi pita makin tipis, lalu
+    // garis, lalu titik lembut yang padam. Dipakai restart & shutdown — tenang,
+    // tanpa glitch.
     _crt(cr, k) {
         const { S, kol, bar, lebar, tinggi } = this;
         cr.setSourceRGB(0, 0, 0);
@@ -1028,11 +701,11 @@ export class Layar {
             L.kotak(x0, cy, lb, 1, PUTIH);
             tempelPetak(cr, L.keSurface(), S);
         } else if (k < 11) {
-            // Titik terakhir, lalu padam.
-            const n = [2, 1, 1][k - 8];
+            // Titik lembut terakhir, lalu padam.
             const w = k === 10 ? [0.45, 0.47, 0.6] : [1, 1, 1];
+            const r = k === 8 ? 1 : 0;
             cr.setSourceRGB(...w);
-            cr.rectangle((Math.round(kol / 2) - Math.floor(n / 2)) * S, (cy - Math.floor(n / 2)) * S, n * S, n * S);
+            cr.arc((Math.round(kol / 2) + 0.5) * S, (cy + 0.5) * S, (r + 0.6) * S, 0, 2 * Math.PI);
             cr.fill();
         }
     }

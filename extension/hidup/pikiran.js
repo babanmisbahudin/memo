@@ -130,7 +130,7 @@ function skor(c) {
         melamun: 0.3,
         // Atraksi (ayunan, gelantungan, terjun payung, mobil): saat bosan,
         // makin iseng & aktif makin sering; hanya bila ada yang muat.
-        main: c.atraksi && k.energi > 0.4 ? (0.2 + 0.5 * k.bosan) * (0.5 + s.iseng) * (0.6 + s.aktif) : 0,
+        main: c.atraksi && k.energi > 0.3 ? (0.4 + 0.5 * k.bosan) * (0.6 + s.iseng) * (0.6 + s.aktif) : 0,
     };
 }
 
@@ -181,14 +181,17 @@ function pilihTujuan(kegiatan, c) {
     let t = null;
     switch (kegiatan) {
     case 'jelajah': {
+        // Prioritaskan lantai atas jendela (jendelaId !== null) dibanding lantai dasar desktop,
+        // supaya Memo menyebar ke atas jendela dan tidak berkumpul di bawah layar saja.
+        const bonus = (L) => L.jendelaId !== null ? 400 : 0;
         const jauh = [...peta.lantai].sort((p, q) =>
-            Math.abs(q.y - posisi.y) + Math.abs((q.x1 + q.x2) / 2 - posisi.x) -
-            Math.abs(p.y - posisi.y) - Math.abs((p.x1 + p.x2) / 2 - posisi.x));
+            (Math.abs(q.y - posisi.y) + Math.abs((q.x1 + q.x2) / 2 - posisi.x) + bonus(q)) -
+            (Math.abs(p.y - posisi.y) + Math.abs((p.x1 + p.x2) / 2 - posisi.x) + bonus(p)));
         t = dariLantai(jauh.slice(0, Math.max(1, Math.ceil(jauh.length / 2))).sort(() => c.acak() - 0.5));
         break;
     }
     case 'iseng': {
-        const lain = peta.lantai.filter(L => L.jendelaId !== null && L.jendelaId !== c.aktifId);
+        const lain = peta.lantai.filter(L => L.jendelaId !== c.aktifId);
         t = dariLantai(lain.sort(() => c.acak() - 0.5));
         break;
     }
@@ -215,8 +218,9 @@ function pilihTujuan(kegiatan, c) {
     }
     case 'tidur': {
         const A = peta.areaKerja;
-        const dasar = peta.lantai.filter(L => L.jendelaId === null);
-        t = dariLantai(dasar, () => ({ x: A.x })) ?? dariLantai(dasar, () => ({ x: A.x + A.lebar })) ??
+        // Tidur di lantai mana pun yang tenang (termasuk atas jendela), tidak cuma di bawah desktop
+        const semua = [...peta.lantai].sort((p, q) => (q.x2 - q.x1) - (p.x2 - p.x1));
+        t = dariLantai(semua, L => ({ x: L.x1 + 30 })) ?? dariLantai(semua, L => ({ x: L.x2 - 30 })) ??
             tepiBoleh(tepiLayar.filter(e => e.sisi !== 'bawah'), c);
         break;
     }

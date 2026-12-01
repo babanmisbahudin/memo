@@ -1,0 +1,13 @@
+[Unit]
+Description=Memo — penjawab chat (otak Google/lokal)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/himisbah/Projects/memo
+ExecStart=/usr/bin/python3 bin/memo-ngobrol.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

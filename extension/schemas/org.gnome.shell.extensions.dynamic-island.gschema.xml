@@ -5,7 +5,7 @@
     <key name="toggle-menu" type="as">
       <default><![CDATA[['<Super>m']]]></default>
       <summary>Buka/tutup menu Memo</summary>
-      <description>Pintasan ala Coucou: membuka chat Memo dari mana saja.</description>
+      <description>Pintasan untuk membuka chat Memo dari mana saja.</description>
     </key>
     <key name="voice" type="as">
       <default><![CDATA[['<Super><Shift>m']]]></default>

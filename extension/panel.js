@@ -15,15 +15,20 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Slider } from 'resource:///org/gnome/shell/ui/slider.js';
 
 import { RobotFace } from './robotFace.js';
+import { gambarJamDinding, gambarKalenderDinding, gambarPapanKebiasaan, kisiKalender, papanKebiasaan } from './hidup/ornamenRumah.js';
 import { Gerak } from './gerak.js';
 import { tickerSesi } from './agenStore.js';
 import { buka as bukaLaptop } from './bukaLaptop.js';
 import { BatangPiksel, LabelPiksel, LatarCrt } from './widgetCrt.js';
-import { WARNA_LATAR } from './crt.js';
 import { tahapPada } from './hidup/hayat.js';
 import { P as P_ATRAKSI, bingkai as bingkaiAtraksi, lamaAtraksi, rencanaPerawatan } from './hidup/atraksi.js';
 import { gambarKotoran, gambarMakanan, gambarMemo, gambarPiksel, gambarTelur } from './hidup/gambarMemo.js';
 import { PINTASAN_BAWAAN, bacaPintasan, jalurPenuh } from './pintasanPola.js';
+import { t } from './bahasa.js';
+import { PemakaianTab } from './pemakaianTab.js';
+import { bacaData, tulisData, kosongData, tambahHabit, catatHabit, streakHabit, gridHabit, tambahJourney, fokuskanJourney, selesaikanLangkah, persenJourney, statusTenggat, habitJatuhTempo, jamSah, namaBerkasAman, mdJourney, mdHabits, mdHarian, mdIcs, csvHabit, tambahCeklis, selesaikanCeklis, bawaCeklis, ceklisHari, terapkanHarianObsidian, terapkanJourneyObsidian } from './habitPola.js';
+import { langkahRumah, skorKebutuhan, MODE, AKTIVITAS, serahkan } from './hidup/rumah.js';
+import { deskripsiAktivitas } from './hidup/rumah-aktivitas.js';
 
 const SHM = GLib.getenv('MEMO_SHM') || '/dev/shm';
 const KONFIG = () => `${GLib.get_user_config_dir()}/memo`;
@@ -51,15 +56,9 @@ const KATA_STATUS = {
     selesai: 'selesai', galat: 'gagal', idle: 'diam',
 };
 
-export const OTAK = [['opencode', 'OpenCode'], ['claude', 'Claude'], ['gemini', 'Gemini'], ['ollama', 'Ollama']];
-// Cermin wardrobe_pola.py OUTFITS: [id, nama, hue, glow].
-export const OUTFITS = [
-    ['musiman', 'Musiman', null, 0], ['klasik', 'Klasik', 120, 0], ['laut', 'Laut', 205, 0.1],
-    ['senja', 'Senja', 30, 0.1], ['anggur', 'Anggur', 280, 0.15], ['sakura', 'Sakura', 330, 0.1],
-    ['emas', 'Emas', 45, 0.25], ['natal', 'Natal', 0, 0.2],
-];
-const MUSIMAN = { 1: 'emas', 2: 'sakura', 3: 'klasik', 4: 'klasik', 5: 'klasik', 6: 'laut', 7: 'laut',
-    8: 'laut', 9: 'senja', 10: 'senja', 11: 'senja', 12: 'natal' };
+// Satu-satunya otak: AI lokal (llama-server). Bisa dimatikan agar RAM bebas (mis. saat main game).
+// Berkas penanda ditulis/dihapus oleh ai-lokal.service sendiri.
+const aiHidup = () => bacaTeks(`${SHM}/ai-lokal.hidup`) !== null;
 
 // Kegiatan Memo hidup (hidup/pikiran.js) dalam kata yang tampil di Beranda.
 const KATA_KEGIATAN = {
@@ -71,8 +70,6 @@ const BATANG = [['lapar', [255, 179, 71]], ['kotor', [170, 120, 75]], ['energi',
 const MAKANAN_URUT = ['nasi', 'kue', 'buah'];
 const WARNA_PINTAS = { url: '#ff6b6b', aplikasi: '#d2a8ff', folder: '#58a6ff', terminal: '#cfd6dd' };
 const WARNA_JENIS = { agen: '#58a6ff', kabar: '#3fd9b8', notifikasi: '#d2a8ff' };
-const TAB_REDUP = [140, 144, 156];
-const TAB_TERANG = [255, 255, 255];
 
 const TINDAKAN = [
     ['Deploy ke Vercel', 'Tolong deploy proyek ini ke vercel'],
@@ -120,26 +117,55 @@ function rgb(hex) {
     return [n >> 16 & 255, n >> 8 & 255, n & 255];
 }
 
-function hsl(h) {
-    const f = n => {
-        const k = (n + h / 30) % 12;
-        return Math.round(255 * (0.55 - 0.45 * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
-    };
-    return `rgb(${f(0)},${f(8)},${f(4)})`;
-}
-
 function label(teks, kelas, opsi = {}) {
-    const l = new St.Label({ text: teks ?? '', style_class: kelas, y_align: Clutter.ActorAlign.CENTER, ...opsi });
+    const l = new St.Label({ text: t(teks ?? ''), style_class: kelas, y_align: Clutter.ActorAlign.CENTER, ...opsi });
     l.clutter_text.ellipsize = Pango.EllipsizeMode.END;
     return l;
 }
 
 function labelBungkus(teks, kelas) {
-    const l = new St.Label({ text: teks ?? '', style_class: kelas, x_expand: true });
+    const l = new St.Label({ text: t(teks ?? ''), style_class: kelas, x_expand: true });
     l.clutter_text.line_wrap = true;
     l.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
     l.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
     return l;
+}
+
+// Meter kebutuhan (lapar/kotor/energi/bosan): isian halus memakai CSS, bukan
+// blok piksel — selaras dengan permintaan tampilan penuh yang tidak piksel.
+class BarRapi {
+    // peka: warna isi mengikuti tingkat (hijau -> kuning -> merah). `kebalikan`
+    // untuk bar yang makin tinggi makin baik (energi).
+    constructor({ warna = [126, 231, 135], lebar = 144, tinggi = 8, peka = false, kebalikan = false } = {}) {
+        this._peka = peka;
+        this._kebalikan = kebalikan;
+        this._lebar = lebar;
+        this._nilai = 0;
+        this.actor = new St.Widget({ width: lebar, height: tinggi, style_class: 'memo-bar-trek',
+            layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER });
+        this._isi = new St.Widget({ style_class: 'memo-bar-isi', height: tinggi, width: 0,
+            x_align: Clutter.ActorAlign.START });
+        this._isi.set_style(`background-color: rgb(${warna.join(',')});`);
+        this.actor.add_child(this._isi);
+    }
+
+    get nilai() {
+        return this._nilai;
+    }
+
+    set nilai(v) {
+        const n = Math.max(0, Math.min(1, Number(v) || 0));
+        if (n === this._nilai)
+            return;
+        this._nilai = n;
+        if (this._peka) {
+            const parah = this._kebalikan ? 1 - n : n;
+            const [r, g, b] = parah > 0.7 ? [255, 107, 107] : parah > 0.4 ? [255, 180, 84] : [63, 214, 138];
+            this._isi.set_style(`background-color: rgb(${r},${g},${b});`);
+        }
+        this._isi.ease({ width: Math.round(this._lebar * n), duration: 250,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD });
+    }
 }
 
 function tombol(teks, kelas, aksi, { petunjuk = null, ikon = null } = {}) {
@@ -154,7 +180,16 @@ function tombol(teks, kelas, aksi, { petunjuk = null, ikon = null } = {}) {
         isi.add_child(l);
     }
     const b = new St.Button({ child: isi, style_class: `memo-btn ${kelas}`, can_focus: true, reactive: true });
-    b.connect('clicked', () => aksi());
+    // Setiap tombol memberi sedikit "tekan" sebelum melenting balik — efek
+    // kecil ini konsisten di semua tombol karena ditaruh di helper, bukan
+    // di tiap pemanggil. Kurva pegas meniru referensi desain yang dipakai
+    // untuk tampilan ini (lihat catatan pelajaran AI lokal soal Nusa).
+    b.set_pivot_point(0.5, 0.5);
+    b.connect('clicked', () => {
+        b.ease({ scale_x: 0.93, scale_y: 0.93, duration: 70, mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () => b.ease({ scale_x: 1, scale_y: 1, duration: 150, mode: Clutter.AnimationMode.EASE_OUT_BACK }) });
+        aksi();
+    });
     return b;
 }
 
@@ -228,12 +263,16 @@ export class PanelMemo {
         this._statusLalu = new Map();
         this._store = null;
         this._tanda = '';
+        this._target = null;
+        this._targetDimuat = false;
+        this._targetGagal = false;
+        this._targetKotor = false;
         this.kartuIzin = null;
         this.tombolIzin = {};
 
         // Latar seluruh panel = layar CRT yang sama dengan island.
         this.actor = new St.Widget({ layout_manager: new Clutter.BinLayout(), x_expand: true });
-        this._latar = new LatarCrt({ bawah: 6, s: 2, pendar: 0.16 });
+        this._latar = new LatarCrt({ bawah: 28, pendar: 0.16 });
         this.actor.add_child(this._latar.actor);
         this._panelIsi = new St.BoxLayout({ vertical: true, style_class: 'memo-panel', x_expand: true });
         this.actor.add_child(this._panelIsi);
@@ -264,6 +303,8 @@ export class PanelMemo {
         });
         this._kartuPill.add_child(this._kisi);
         kanan.add_child(this._kartuUtama);
+        kanan.add_child(this._memo.kebutuhan);
+        kanan.add_child(this._memo.aksi);
         kanan.add_child(this._kartuPill);
         atasBeranda.add_child(kanan);
         this._beranda.add_child(atasBeranda);
@@ -274,8 +315,30 @@ export class PanelMemo {
         this._riwayatTab = this._bangunRiwayat();
         this._chat = this._bangunChat();
         this._atur = this._bangunAtur();
-        for (const v of [this._beranda, this._riwayatTab.akar, this._chat.akar, this._atur.akar])
+        this._targetTab = this._bangunTarget();
+        this._agenda = this._bangunAgenda();
+        this._pengingatDiingat = new Set();
+        this._timerJam = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
+            this._panggung?.queue_repaint();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this._timerPengingat = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
+            this.cekPengingat();
+            this._dataOrnamen = this.bacaTargetData();
+            this._panggung?.queue_repaint();
+            if (this.obsidianHidup) {
+                const d0 = this.bacaTargetData();
+                const d1 = this.tarikDariObsidian(d0);
+                if (JSON.stringify(d1) !== JSON.stringify(d0))
+                    this.simpanTargetData(d1);
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
+        const segarkanPakai = tombol('segarkan', 'memo-btn-gelap', () => this._pakai.segarkan());
+        this._pakai = new PemakaianTab({ baca: bacaTeks, tombolSegarkan: segarkanPakai });
+        for (const v of [this._beranda, this._riwayatTab.akar, this._chat.akar, this._targetTab.akar, this._pakai.akar, this._atur.akar, this._agenda.akar]) {
             this._isi.add_child(v);
+        }
         this.pilihTab('beranda');
     }
 
@@ -292,7 +355,7 @@ export class PanelMemo {
         isi.add_child(this._titikNotif);
         this._tombolJam = new St.Button({ style_class: 'memo-jam', can_focus: true, child: isi,
             y_align: Clutter.ActorAlign.CENTER });
-        this._tombolJam.connect('clicked', () => this._island.bukaKalender());
+        this._tombolJam.connect('clicked', () => this.pilihTab('agenda'));
         this._ikatan = [];
         const dm = Main.panel.statusArea.dateMenu;
         try {
@@ -324,17 +387,15 @@ export class PanelMemo {
         return this._tombolSistem;
     }
 
-    // Tab huruf piksel di kiri; jam, ikon sistem, dan suara di kanan (tab
-    // berupa tulisan terlalu lebar untuk jam yang ditumpuk di tengah).
+    // Tab teks biasa di kiri; jam, ikon sistem, dan suara di kanan. Warna
+    // aktif/nonaktif diatur CSS lewat :checked (lihat .memo-tab-teks).
     _bangunAtas() {
         const atas = new St.BoxLayout({ style_class: 'memo-panel-atas', x_expand: true });
         this._tombolTab = {};
-        for (const [id, nama] of [['beranda', 'beranda'], ['riwayat', 'riwayat'], ['chat', 'chat'], ['atur', 'atur']]) {
-            const teks = new LabelPiksel({ warna: TAB_REDUP });
-            teks.text = nama;
-            const b = new St.Button({ style_class: 'memo-tab-crt', can_focus: true, child: teks.actor,
+        for (const [id, nama] of [['beranda', 'beranda'], ['riwayat', 'riwayat'], ['chat', 'chat'], ['agenda', 'agenda'], ['target', 'target'], ['pakai', 'pakai'], ['atur', 'atur']]) {
+            const teks = label(nama, 'memo-tab-teks');
+            const b = new St.Button({ style_class: 'memo-tab-crt', can_focus: true, child: teks,
                 y_align: Clutter.ActorAlign.CENTER });
-            b._teks = teks;
             b.connect('clicked', () => this.pilihTab(id));
             this._tombolTab[id] = b;
             atas.add_child(b);
@@ -342,11 +403,6 @@ export class PanelMemo {
         atas.add_child(new St.Widget({ x_expand: true }));
         atas.add_child(this._bangunJam());
         atas.add_child(this._bangunIkonSistem());
-        this._ikonSuara = new St.Icon({ icon_size: 16 });
-        const suara = new St.Button({ style_class: 'memo-tab', can_focus: true, child: this._ikonSuara });
-        suara.connect('clicked', () => this._togelSuara());
-        atas.add_child(suara);
-        this._segarkanSuara();
         return atas;
     }
 
@@ -375,15 +431,21 @@ export class PanelMemo {
                 this.segarkan();
                 return GLib.SOURCE_REMOVE;
             });
-        const view = { beranda: this._beranda, riwayat: this._riwayatTab.akar, chat: this._chat.akar, atur: this._atur.akar };
+        const view = { beranda: this._beranda, riwayat: this._riwayatTab.akar, chat: this._chat.akar,
+            target: this._targetTab.akar, pakai: this._pakai.akar, atur: this._atur.akar, agenda: this._agenda.akar };
         for (const [k, v] of Object.entries(view))
             v.visible = k === id;
+        // Isi tab yang baru dibuka memudar masuk, bukan muncul mendadak.
+        const tampil = view[id];
+        if (tampil) {
+            tampil.opacity = 0;
+            tampil.ease({ opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_QUAD });
+        }
         for (const [k, b] of Object.entries(this._tombolTab)) {
             if (k === id)
                 b.add_style_pseudo_class('checked');
             else
                 b.remove_style_pseudo_class('checked');
-            b._teks.setWarna(k === id ? TAB_TERANG : TAB_REDUP);
         }
         // Wajah besar ikut pindah ke kartu yang sedang tampil.
         this._wajah.bingkai.get_parent()?.remove_child(this._wajah.bingkai);
@@ -405,74 +467,39 @@ export class PanelMemo {
             global.stage.set_key_focus(this._chat.entri.clutter_text);
         } else if (id === 'riwayat') {
             this.segarkanRiwayat();
+        } else if (id === 'target') {
+            this.segarkanTarget();
+        } else if (id === 'pakai') {
+            this._pakai.segarkan();
         } else if (id === 'atur') {
             this.segarkanAtur();
+        } else if (id === 'agenda') {
+            this._tandaNotif = null;
+            this.segarkanAgenda();
+            this._mulaiTimerAgenda();
         }
     }
 
     // --- Beranda: Memo hidup ----------------------------------------------
+    // Beranda bento: tiga kartu. Kiri = panggung Memo (kotak); kanan, di bawah
+    // kartu agen = kebutuhan + cincin kebahagiaan, lalu aksi (rawat, kontrol).
     _bangunKotakMemo() {
         const kotak = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kotak-memo' });
-        const wadahWajah = new St.BoxLayout({ style_class: 'memo-wadah-wajah', x_expand: true });
+        const wadahWajah = new St.BoxLayout({ style_class: 'memo-wadah-wajah', x_expand: true, y_expand: true });
         kotak.add_child(wadahWajah);
         // Panggung: badan Memo utuh (warna, aksesori, noda, telur) dan
         // animasi rawat. Panel terbuka = Memo di island, jadi rawat dimainkan
         // di sini, bukan di desktop.
-        const panggung = new St.DrawingArea({ x_expand: true, height: 104, reactive: false });
+        const panggung = new St.DrawingArea({ x_expand: true, y_expand: true, height: 190, reactive: false });
         panggung.connect('repaint', () => this._gambarPanggung(panggung));
         panggung.connect('destroy', () => this._hentiPanggung());
         wadahWajah.add_child(panggung);
         this._panggung = panggung;
-        const status = new LabelPiksel({ lebarMaks: 210, kelasBiasa: 'memo-langkah' });
-        kotak.add_child(status.actor);
-        const batang = {};
-        for (const [nama, warna] of BATANG) {
-            const baris = new St.BoxLayout({ style_class: 'memo-baris-batang' });
-            // Huruf biasa: huruf piksel 1 piksel fisik terlalu kecil dibaca.
-            const teks = new St.Label({ text: nama, style_class: 'memo-label-kecil', y_align: Clutter.ActorAlign.CENTER });
-            const kolom = new St.Bin({ child: teks, width: 58, x_align: Clutter.ActorAlign.START });
-            baris.add_child(kolom);
-            batang[nama] = new BatangPiksel({ warna, kotak: 18, s: 6, celah: 2, tinggi: 8 });
-            baris.add_child(batang[nama].actor);
-            kotak.add_child(baris);
-        }
-        const tombolBaris = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
-        tombolBaris.add_child(tombol('panggil', 'memo-btn-gelap', () => {
-            this._island.menu.close();
-            this._island.hidup?.panggilKeSini();
-        }));
-        tombolBaris.add_child(tombol('pulang', 'memo-btn-gelap', () => {
-            this._island.hidup?.pulang();
-            this.segarkanMemo();
-        }));
-        const jalan = tombol('jalan: off', 'memo-btn-gelap', () => {
-            const h = this._island.hidup;
-            h?.setAktif(!h.aktif);
-            this.segarkanMemo();
-        });
-        tombolBaris.add_child(jalan);
-        kotak.add_child(tombolBaris);
-        // Merawat Memo (hayat.js): makan bergantian nasi -> kue -> buah.
-        const rawat = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
-        let makanKe = 0;
-        rawat.add_child(tombol('makan', 'memo-btn-gelap', () => {
-            const jenis = MAKANAN_URUT[makanKe++ % MAKANAN_URUT.length];
-            if (this._island.hidup?.beriMakan(jenis))
-                this._mainPanggung('makan', { jenis });
-            this.segarkanMemo();
-        }));
-        const rawatDi = (nama, aksi) => tombol(nama, 'memo-btn-gelap', () => {
-            if (aksi(this._island.hidup))
-                this._mainPanggung(nama);
-            this.segarkanMemo();
-        });
-        rawat.add_child(rawatDi('tidur', h => h?.suruhTidur()));
-        rawat.add_child(rawatDi('mandi', h => h?.mandikan()));
-        kotak.add_child(rawat);
-        const rawat2 = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
-        rawat2.add_child(rawatDi('cebok', h => h?.cebok()));
-        rawat2.add_child(rawatDi('obat', h => h?.obati()));
-        kotak.add_child(rawat2);
+        const status = labelBungkus('', 'memo-judul-nama');
+        kotak.add_child(status);
+        // Aktivitas rumah di bawah nama.
+        const aktivitas = labelBungkus('', 'memo-langkah');
+        kotak.add_child(aktivitas);
         // Wizard Memo baru (pemasangan baru / sesudah Memo meninggal).
         const wizard = new St.BoxLayout({ vertical: true, style_class: 'memo-wizard', visible: false });
         const judulWizard = label('Memo baru! beri nama & pilih rupanya', 'memo-langkah');
@@ -481,8 +508,110 @@ export class PanelMemo {
         const tombolStudio = tombol('buka studio', 'memo-btn-terang', () => this._island.bukaStudio());
         wizard.add_child(tombolStudio);
         kotak.add_child(wizard);
-        const normal = kotak.get_children().filter(c => c !== wizard);
-        return { kotak, wadahWajah, status, batang, jalan, rawat, wizard, judulWizard, tombolStudio, normal };
+
+        // Kartu kebutuhan: empat bar di kiri, cincin kebahagiaan di kanan.
+        const kebutuhan = new St.BoxLayout({ style_class: 'memo-kartu memo-kartu-kebutuhan', x_expand: true });
+        const kolomBatang = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-kolom-batang',
+            y_align: Clutter.ActorAlign.CENTER });
+        kebutuhan.add_child(kolomBatang);
+        const batang = {};
+        for (const [nama, warna] of BATANG) {
+            const baris = new St.BoxLayout({ style_class: 'memo-baris-batang' });
+            const teks = new St.Label({ text: t(nama), style_class: 'memo-label-kecil', y_align: Clutter.ActorAlign.CENTER });
+            const kolom = new St.Bin({ child: teks, width: 62, x_align: Clutter.ActorAlign.START });
+            baris.add_child(kolom);
+            batang[nama] = new BarRapi({ warna, lebar: 190, tinggi: 8, peka: true, kebalikan: nama === 'energi' });
+            baris.add_child(batang[nama].actor);
+            kolomBatang.add_child(baris);
+        }
+        const kolomCincin = new St.BoxLayout({ vertical: true, style_class: 'memo-kolom-cincin',
+            y_align: Clutter.ActorAlign.CENTER, x_align: Clutter.ActorAlign.CENTER });
+        this._skor = 0;
+        const cincin = new St.DrawingArea({ width: 92, height: 92, reactive: false,
+            x_align: Clutter.ActorAlign.CENTER });
+        cincin.connect('repaint', () => this._gambarCincin(cincin));
+        kolomCincin.add_child(cincin);
+        const kebahagiaan = new St.Label({ text: '', style_class: 'memo-label-kecil', x_align: Clutter.ActorAlign.CENTER });
+        kolomCincin.add_child(kebahagiaan);
+        kebutuhan.add_child(kolomCincin);
+        this._cincin = cincin;
+
+        // Kartu aksi: "rawat" soal kebutuhan Memo, "kontrol" mengatur Memo/AI.
+        const aksi = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kartu-aksi', x_expand: true });
+        aksi.add_child(label('rawat', 'memo-label-kelompok'));
+        const rawatAtas = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        let makanKe = 0;
+        rawatAtas.add_child(tombol('makan', 'memo-btn-gelap', () => {
+            const jenis = MAKANAN_URUT[makanKe++ % MAKANAN_URUT.length];
+            if (this._island.hidup?.beriMakan(jenis))
+                this._mainPanggung('makan', { jenis });
+            this.segarkanMemo();
+        }, { ikon: 'emblem-favorite-symbolic' }));
+        const rawatDi = (nama, aksiFn, ikon = null) => tombol(nama, 'memo-btn-gelap', () => {
+            if (aksiFn(this._island.hidup))
+                this._mainPanggung(nama);
+            this.segarkanMemo();
+        }, { ikon });
+        rawatAtas.add_child(rawatDi('tidur', h => h?.suruhTidur(), 'weather-clear-night-symbolic'));
+        rawatAtas.add_child(rawatDi('mandi', h => h?.mandikan(), 'weather-showers-symbolic'));
+        aksi.add_child(rawatAtas);
+        const rawatBawah = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        rawatBawah.add_child(rawatDi('cebok', h => h?.cebok(), 'edit-clear-all-symbolic'));
+        rawatBawah.add_child(rawatDi('obat', h => h?.obati(), 'list-add-symbolic'));
+        aksi.add_child(rawatBawah);
+        aksi.add_child(label('kontrol', 'memo-label-kelompok'));
+        const kontrol = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        kontrol.add_child(tombol('panggil', 'memo-btn-gelap', () => {
+            this._island.menu.close();
+            this._island.hidup?.panggilKeSini();
+        }, { ikon: 'call-start-symbolic' }));
+        kontrol.add_child(tombol('pulang', 'memo-btn-gelap', () => {
+            this._island.hidup?.pulang();
+            this.segarkanMemo();
+        }, { ikon: 'go-home-symbolic' }));
+        const jalan = tombol('jalan: off', 'memo-btn-gelap', () => {
+            const h = this._island.hidup;
+            h?.setAktif(!h.aktif);
+            this.segarkanMemo();
+        });
+        kontrol.add_child(jalan);
+        aksi.add_child(kontrol);
+
+        const normal = [...kotak.get_children().filter(c => c !== wizard), kebutuhan, aksi];
+        return { kotak, wadahWajah, status, batang, jalan, wizard, judulWizard, tombolStudio, normal, aktivitas, kebahagiaan, kebutuhan, aksi };
+    }
+
+    // Cincin kebahagiaan (0..1): hijau, kuning, atau merah menurut nilainya.
+    _gambarCincin(area) {
+        const cr = area.get_context();
+        try {
+            const l = area.width, h = area.height, r = Math.min(l, h) / 2 - 8, cx = l / 2, cy = h / 2;
+            const v = Math.max(0, Math.min(1, this._skor ?? 0));
+            cr.setLineWidth(9);
+            cr.setLineCap(1);
+            cr.setSourceRGBA(0.133, 0.157, 0.224, 1);
+            cr.arc(cx, cy, r, 0, 2 * Math.PI);
+            cr.stroke();
+            if (v > 0.01) {
+                if (v > 0.6)
+                    cr.setSourceRGBA(0.247, 0.839, 0.541, 1);
+                else if (v > 0.35)
+                    cr.setSourceRGBA(1, 0.706, 0.329, 1);
+                else
+                    cr.setSourceRGBA(1, 0.42, 0.42, 1);
+                cr.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * v);
+                cr.stroke();
+            }
+            cr.setSourceRGBA(0.918, 0.933, 0.973, 1);
+            cr.selectFontFace('monospace', 0, 1);
+            cr.setFontSize(18);
+            const teks = `${Math.round(v * 100)}%`;
+            const e = cr.textExtents(teks);
+            cr.moveTo(cx - e.width / 2 - e.xBearing, cy - e.height / 2 - e.yBearing);
+            cr.showText(teks);
+        } finally {
+            cr.$dispose();
+        }
     }
 
     // --- Panggung Memo di Beranda ----------------------------------------
@@ -515,6 +644,17 @@ export class PanelMemo {
         this._animPanggung = null;
     }
 
+    // Ornamen dinding: jam (sinkron jam sistem), kalender bulan ini, dan papan kebiasaan.
+    // Data kebiasaan dibaca sekali per menit (cache), tidak setiap frame.
+    _gambarOrnamen(cr, W, H) {
+        const now = GLib.DateTime.new_now_local();
+        const hari = this._hariIni();
+        const habits = this._dataOrnamen?.habits ?? [];
+        gambarJamDinding(cr, W * 0.12, H * 0.4, 16, now.get_hour(), now.get_minute());
+        gambarPapanKebiasaan(cr, W - 220, 10, 72, 48, papanKebiasaan(habits, hari, 7));
+        gambarKalenderDinding(cr, W - 130, 10, 66, 64, kisiKalender(now.get_year(), now.get_month(), hari));
+    }
+
     _gambarPanggung(area) {
         const cr = area.get_context();
         try {
@@ -523,12 +663,13 @@ export class PanelMemo {
             const hy = h?.hayat;
             if (!hy)
                 return;
-            const s = 0.6;
+            const s = 0.78;
             cr.scale(s, s);
             const cx = Math.round(l / 2 / s), lantai = Math.round((t - 8) / s);
             cr.setSourceRGB(0.2, 0.22, 0.24);
             cr.rectangle(0, lantai, l / s, 2);
             cr.fill();
+            this._gambarOrnamen(cr, l / s, t / s);
             for (let i = 0; i < Math.min(3, hy.kotoran ?? 0); i++)
                 gambarKotoran(cr, cx + 110 + i * 34, lantai);
             if (hy.tahap === 'telur') {
@@ -584,16 +725,37 @@ export class PanelMemo {
         m.wizard.visible = baru;
         if (baru) {
             // Memo lama tidak menetas lagi, cukup berkenalan.
-            m.judulWizard.text = hy.tahap === 'telur' ? 'Memo baru! beri nama & pilih rupanya di Studio'
-                : 'Kenalan dulu: nama, jenis kelamin, rupa Memo di Studio';
+            m.judulWizard.text = t(hy.tahap === 'telur' ? 'Memo baru! beri nama & pilih rupanya di Studio'
+                : 'Kenalan dulu: nama, jenis kelamin, rupa Memo di Studio');
         }
-        m.status.text = !h ? 'memo: -' : hy?.tahap === 'telur' ? `${nama}: telur, klik untuk menetas`
-            : hy?.sakit ? `${nama}: sakit!` : !h.aktif ? `${nama}: jalan-jalan mati`
-            : `${nama} · ${hy?.tahap ?? ''} · ${!h.diLuar ? 'di island' : KATA_KEGIATAN[h.kegiatan] ?? h.kegiatan}`;
+        m.status.text = !h ? t('memo: -') : hy?.tahap === 'telur' ? `${nama}: ${t('telur')}, ${t('klik untuk menetas')}`
+            : hy?.sakit ? `${nama}: ${t('sakit!')}` : !h.aktif ? `${nama}: ${t('jalan-jalan mati')}`
+            : `${nama} · ${t(hy?.tahap ?? '')} · ${!h.diLuar ? t('di island') : t(KATA_KEGIATAN[h.kegiatan] ?? h.kegiatan)}`;
         const k = h?.kebutuhan ?? {};
         for (const [nama, b] of Object.entries(m.batang))
             b.nilai = k[nama] ?? 0;
-        m.jalan.get_child().get_children().at(-1).text = h?.aktif ? 'jalan: on' : 'jalan: off';
+        m.jalan.get_child().get_children().at(-1).text = t(h?.aktif ? 'jalan: on' : 'jalan: off');
+        if (h?.aktif)
+            m.jalan.add_style_class_name('memo-btn-aktif');
+        else
+            m.jalan.remove_style_class_name('memo-btn-aktif');
+        // Aktivitas rumah + kebahagiaan.
+        if (m.aktivitas && h) {
+            const jam = new Date().getHours();
+            const persepsi = { jam, jendelaBaru: false, jendelaVideo: false, bosan: (k.bosan ?? 0) > 0.6, yangDijalani: false };
+            const state = serahkan({ mode: MODE.RM1, kebutuhan: { energi: k.energi ?? 0.8, bosan: k.bosan ?? 0, penasaran: k.penasaran ?? 0, rindunya: k.rindu ?? 0, lapar: k.lapar ?? 0, kotoran: k.kotor ?? 0, pupDalam: 0 }, sifat: h.sifat ?? { penasaran: 0.7, malas: 0.5, iseng: 0.4, manja: 0.6 }, umurTahp: 12 });
+            const langkah = langkahRumah(state, persepsi);
+            m.aktivitas.text = t(deskripsiAktivitas(langkah.aktivitas));
+            const skor = skorKebutuhan({ energi: k.energi ?? 0, bosan: k.bosan ?? 0, penasaran: k.penasaran ?? 0, rindunya: k.rindu ?? 0 });
+            m.kebahagiaan.text = t('kebahagiaan');
+            this._skor = skor;
+            this._cincin?.queue_repaint();
+        } else if (m.aktivitas) {
+            m.aktivitas.text = '';
+            m.kebahagiaan.text = '';
+            this._skor = 0;
+            this._cincin?.queue_repaint();
+        }
     }
 
     // --- Beranda: pintasan cepat --------------------------------------------
@@ -651,6 +813,12 @@ export class PanelMemo {
 
     setLatar(latar) {
         this._latar.setLatar(latar);
+        const terang = latar && (latar[0] + latar[1] + latar[2] > 384);
+        this._wajah?.wajah?.setLightMode(terang);
+        if (terang)
+            this.actor.add_style_class_name('memo-panel-terang');
+        else
+            this.actor.remove_style_class_name('memo-panel-terang');
     }
 
     // --- Ekspresi/gerak cermin island ------------------------------------
@@ -691,7 +859,7 @@ export class PanelMemo {
                 this._selesai.delete(id);
         }
         const jalan = store.sesi.filter(s => ['kerja', 'berpikir', 'tanya', 'butuh_izin'].includes(s.status)).length;
-        this._statusAtas.text = !store.hidup ? 'memo-agen mati' : jalan ? `${jalan} berjalan` : '';
+        this._statusAtas.text = !store.hidup ? t('memo-agen mati') : jalan ? `${jalan} ${t('berjalan')}` : '';
         this._statusAtas.visible = !!this._statusAtas.text;
 
         const tanda = JSON.stringify([store.hidup, store.izin, store.sesi, store.pills, this._pilihan,
@@ -768,7 +936,7 @@ export class PanelMemo {
             const iz = u.izin;
             this._lencana('!', 'memo-lencana-izin');
             this._info.add_child(this._judul(WARNA[iz.agen] ?? WARNA.lainnya, iz.proyek || iz.agen,
-                `${NAMA_AGEN[iz.agen] ?? iz.agen} minta izin`));
+                `${t(NAMA_AGEN[iz.agen] ?? iz.agen)} ${t('minta izin')}`));
             this.izinPerintah = labelBungkus(iz.perintah || iz.aksi, 'memo-perintah');
             this._info.add_child(this.izinPerintah);
             const baris = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
@@ -780,7 +948,7 @@ export class PanelMemo {
             }
             this._info.add_child(baris);
             if (store.izin.length > 1)
-                this._info.add_child(label(`+${store.izin.length - 1} izin lain menunggu`, 'memo-langkah'));
+                this._info.add_child(label(`+${store.izin.length - 1} ${t('izin lain menunggu')}`, 'memo-langkah'));
             this.kartuIzin = this._kartuUtama;
             return;
         }
@@ -788,10 +956,10 @@ export class PanelMemo {
             const s = u.sesi;
             this._lencana('✓', 'memo-lencana-selesai');
             this._info.add_child(this._judul(WARNA[s.agen] ?? WARNA.lainnya, s.proyek || s.agen,
-                `${NAMA_AGEN[s.agen] ?? s.agen} selesai`));
+                `${t(NAMA_AGEN[s.agen] ?? s.agen)} ${t('selesai')}`));
             const berkas = (s.file_diubah ?? []).length;
             const kalimat = berkas
-                ? `+${s.tambah ?? 0} −${s.kurang ?? 0} di ${berkas} berkas`
+                ? `+${s.tambah ?? 0} −${s.kurang ?? 0} · ${berkas} ${t('berkas')}`
                 : (s.langkah ?? []).filter(l => l.jenis !== 'info').slice(-1)[0]?.ringkasan ?? 'Tugas selesai.';
             this._info.add_child(labelBungkus(kalimat, 'memo-kalimat-besar'));
             const baris = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
@@ -911,6 +1079,18 @@ export class PanelMemo {
     // --- Riwayat -----------------------------------------------------------
     _bangunRiwayat() {
         const akar = new St.BoxLayout({ vertical: true, style_class: 'memo-tab-isi', x_expand: true });
+        // Kartu angka: berapa kabar per jenis hari ini.
+        const statistik = new St.BoxLayout({ style_class: 'memo-baris-kartu', x_expand: true });
+        const angka = {};
+        for (const id of ['agen', 'kabar', 'notifikasi']) {
+            const kartuStat = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kartu-stat', x_expand: true });
+            kartuStat.add_child(label(t(id), 'memo-label-kecil'));
+            angka[id] = label('0', 'memo-stat-angka');
+            angka[id].set_style(`color: ${WARNA_JENIS[id]};`);
+            kartuStat.add_child(angka[id]);
+            statistik.add_child(kartuStat);
+        }
+        akar.add_child(statistik);
         const saring = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
         const chip = {};
         for (const id of ['semua', 'agen', 'kabar', 'notifikasi']) {
@@ -926,7 +1106,7 @@ export class PanelMemo {
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, child: daftar });
         akar.add_child(gulir);
         this._saringRiwayat = 'semua';
-        return { akar, daftar, chip };
+        return { akar, daftar, chip, angka };
     }
 
     // Dipanggil saat tab Riwayat dibuka dan tiap ada catatan baru.
@@ -940,6 +1120,9 @@ export class PanelMemo {
             else
                 b.remove_style_pseudo_class('checked');
         }
+        const semua = this._island.riwayat?.hariIni('semua') ?? [];
+        for (const [id, el] of Object.entries(r.angka))
+            el.text = String(semua.filter(e => e.jenis === id).length);
         r.daftar.destroy_all_children();
         const entri = this._island.riwayat?.hariIni(this._saringRiwayat) ?? [];
         if (!entri.length)
@@ -969,13 +1152,234 @@ export class PanelMemo {
         return baris;
     }
 
+    // --- Agenda: notifikasi laptop + kalender --------------------------------
+    // Menggantikan popup tanggal bawaan GNOME: daftar notifikasi sistem (bisa
+    // dibuka, ditutup, dibersihkan) di kiri, kalender bulanan di kanan. Datanya
+    // dibaca langsung dari Main.messageTray, sama seperti yang dipantau island.
+    _bangunAgenda() {
+        const akar = new St.BoxLayout({ style_class: 'memo-baris-kartu', x_expand: true });
+        const kiri = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kartu-notif', x_expand: true });
+        const kepala = new St.BoxLayout({ style_class: 'memo-baris-tombol', x_expand: true });
+        this._judulNotif = label('NOTIFIKASI', 'memo-label-kelompok', { x_expand: true });
+        kepala.add_child(this._judulNotif);
+        kepala.add_child(tombol('bersihkan', 'memo-btn-gelap memo-chip', () => this._bersihkanNotif()));
+        kiri.add_child(kepala);
+        this._daftarNotif = new St.BoxLayout({ vertical: true, style_class: 'memo-daftar-notif', x_expand: true });
+        const gulir = new St.ScrollView({ style_class: 'memo-gulir memo-gulir-notif', x_expand: true, y_expand: true,
+            hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, child: this._daftarNotif });
+        kiri.add_child(gulir);
+        akar.add_child(kiri);
+        akar.add_child(this._bangunKalender());
+        this._tandaNotif = null;
+        return { akar };
+    }
+
+    _notifikasiSistem() {
+        const hasil = [];
+        try {
+            for (const src of Main.messageTray.getSources()) {
+                for (const n of (src.notifications ?? []))
+                    hasil.push({ src, n });
+            }
+        } catch (e) {
+            console.error(`[dynamic-island] baca notifikasi: ${e}`);
+        }
+        hasil.sort((a, b) => (b.n.datetime?.to_unix?.() ?? 0) - (a.n.datetime?.to_unix?.() ?? 0));
+        return hasil;
+    }
+
+    // Isi notifikasi kadang berisi markup Pango; tampilkan sebagai teks biasa.
+    _teksBersih(s, maks = 160) {
+        const bersih = String(s ?? '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
+        return bersih.length > maks ? `${bersih.slice(0, maks - 1)}…` : bersih;
+    }
+
+    segarkanAgenda() {
+        if (!this._daftarNotif || this._tab !== 'agenda')
+            return;
+        const daftar = this._notifikasiSistem();
+        const tanda = daftar.map(({ n }) => `${n.title}|${n.body}|${n.datetime?.to_unix?.()}`).join('\n');
+        this._judulNotif.text = `${t('NOTIFIKASI')} · ${daftar.length}`;
+        if (tanda === this._tandaNotif)
+            return;
+        this._tandaNotif = tanda;
+        this._daftarNotif.destroy_all_children();
+        if (!daftar.length) {
+            this._daftarNotif.add_child(labelBungkus('Tidak ada notifikasi.', 'memo-langkah'));
+            return;
+        }
+        for (const x of daftar)
+            this._daftarNotif.add_child(this._barisNotif(x));
+    }
+
+    _barisNotif({ src, n }) {
+        const baris = new St.BoxLayout({ style_class: 'memo-notif', x_expand: true });
+        let ikon;
+        try {
+            const gi = n.gicon ?? src.icon ?? null;
+            ikon = gi ? new St.Icon({ gicon: gi, icon_size: 28, y_align: Clutter.ActorAlign.START })
+                : new St.Icon({ icon_name: 'preferences-system-notifications-symbolic', icon_size: 24, y_align: Clutter.ActorAlign.START });
+        } catch (e) {
+            ikon = new St.Icon({ icon_name: 'preferences-system-notifications-symbolic', icon_size: 24, y_align: Clutter.ActorAlign.START });
+        }
+        baris.add_child(ikon);
+        const kolom = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-notif-teks' });
+        const judul = new St.Label({ text: this._teksBersih(n.title || src.title || 'Notifikasi', 80), style_class: 'memo-notif-judul' });
+        judul.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        kolom.add_child(judul);
+        const isi = this._teksBersih(n.body);
+        if (isi) {
+            const l = new St.Label({ text: isi, style_class: 'memo-notif-isi', x_expand: true });
+            l.clutter_text.line_wrap = true;
+            l.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+            l.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            kolom.add_child(l);
+        }
+        const jam = n.datetime?.to_local?.().format('%H:%M') ?? '';
+        const asal = this._teksBersih(src.title ?? '', 40);
+        kolom.add_child(new St.Label({ text: [asal, jam].filter(Boolean).join(' · '), style_class: 'memo-notif-meta' }));
+        const buka = new St.Button({ style_class: 'memo-notif-buka', can_focus: true, x_expand: true, child: kolom });
+        buka.connect('clicked', () => {
+            try {
+                n.activate();
+            } catch (e) {
+                console.error(`[dynamic-island] buka notifikasi: ${e}`);
+            }
+            this._island.menu.close();
+        });
+        baris.add_child(buka);
+        baris.add_child(tombol('✕', 'memo-btn-gelap memo-chip', () => {
+            try {
+                n.destroy();
+            } catch (e) {
+                console.error(`[dynamic-island] tutup notifikasi: ${e}`);
+            }
+            this._tandaNotif = null;
+            this.segarkanAgenda();
+        }));
+        return baris;
+    }
+
+    _bersihkanNotif() {
+        for (const { n } of this._notifikasiSistem()) {
+            try {
+                n.destroy();
+            } catch (e) {
+                console.error(`[dynamic-island] bersihkan notifikasi: ${e}`);
+            }
+        }
+        this._tandaNotif = null;
+        this.segarkanAgenda();
+    }
+
+    _mulaiTimerAgenda() {
+        if (this._timerAgenda)
+            return;
+        this._timerAgenda = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+            if (this._tab !== 'agenda') {
+                this._timerAgenda = null;
+                return GLib.SOURCE_REMOVE;
+            }
+            this.segarkanAgenda();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    // Kalender bulanan: minggu mulai Minggu seperti kalender bawaan.
+    _bangunKalender() {
+        const kartu = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kartu-kalender' });
+        const kini = GLib.DateTime.new_now_local();
+        this._kalBulan = GLib.DateTime.new_local(kini.get_year(), kini.get_month(), 1, 0, 0, 0);
+        const kepala = new St.BoxLayout({ style_class: 'memo-baris-tombol', x_expand: true });
+        kepala.add_child(tombol('‹', 'memo-btn-gelap memo-chip', () => this._geserBulan(-1)));
+        this._labelBulan = new St.Label({ style_class: 'memo-kal-bulan', x_expand: true, x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER });
+        kepala.add_child(this._labelBulan);
+        kepala.add_child(tombol('›', 'memo-btn-gelap memo-chip', () => this._geserBulan(1)));
+        kartu.add_child(kepala);
+        this._gridKal = new St.Widget({ style_class: 'memo-kal-grid', x_expand: true,
+            layout_manager: new Clutter.GridLayout({ column_homogeneous: true, row_homogeneous: true, column_spacing: 4, row_spacing: 4 }) });
+        kartu.add_child(this._gridKal);
+        this._labelHariIni = new St.Label({ style_class: 'memo-langkah' });
+        kartu.add_child(this._labelHariIni);
+        kartu.add_child(tombol('hari ini', 'memo-btn-gelap memo-chip', () => {
+            const n = GLib.DateTime.new_now_local();
+            this._kalBulan = GLib.DateTime.new_local(n.get_year(), n.get_month(), 1, 0, 0, 0);
+            this._isiKalender();
+        }));
+        this._isiKalender();
+        return kartu;
+    }
+
+    _geserBulan(d) {
+        this._kalBulan = this._kalBulan.add_months(d);
+        this._isiKalender();
+    }
+
+    _isiKalender() {
+        const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const th = this._kalBulan.get_year(), bl = this._kalBulan.get_month();
+        this._labelBulan.text = `${BULAN[bl - 1]} ${th}`;
+        this._gridKal.destroy_all_children();
+        const grid = this._gridKal.layout_manager;
+        HARI.forEach((h, c) => grid.attach(new St.Label({ text: h, style_class: 'memo-kal-judul-hari',
+            x_align: Clutter.ActorAlign.CENTER }), c, 0, 1, 1));
+        const awal = this._kalBulan.get_day_of_week() % 7;          // Minggu = 0
+        const jumlah = GLib.Date.get_days_in_month(bl, th);
+        const sebelum = GLib.Date.get_days_in_month(bl === 1 ? 12 : bl - 1, bl === 1 ? th - 1 : th);
+        const n = GLib.DateTime.new_now_local();
+        for (let i = 0; i < 42; i++) {
+            const hari = i - awal + 1;
+            let teks, kelas = 'memo-kal-hari';
+            if (hari < 1) {
+                teks = String(sebelum + hari);
+                kelas += ' memo-kal-hari-lain';
+            } else if (hari > jumlah) {
+                teks = String(hari - jumlah);
+                kelas += ' memo-kal-hari-lain';
+            } else {
+                teks = String(hari);
+                if (hari === n.get_day_of_month() && bl === n.get_month() && th === n.get_year())
+                    kelas += ' memo-kal-hari-ini';
+            }
+            grid.attach(new St.Label({ text: teks, style_class: kelas, x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER }), i % 7, 1 + Math.floor(i / 7), 1, 1);
+        }
+        this._labelHariIni.text = `${NAMA_HARI[n.get_day_of_week() % 7]}, ${n.get_day_of_month()} ${BULAN[n.get_month() - 1]} ${n.get_year()}`;
+    }
+
     // --- Chat ------------------------------------------------------------
     // Obrolan bergulir (50 terakhir), status, tindakan cepat, lampiran, masukan.
     _bangunChat() {
         const akar = new St.BoxLayout({ vertical: true, style_class: 'memo-tab-isi', x_expand: true });
         const riwayat = new St.BoxLayout({ vertical: true, style_class: 'memo-riwayat', x_expand: true });
+        // Spacer elastis di atas pesan: saat obrolan masih pendek, ia yang
+        // menyerap ruang kosong, jadi pesan menempel ke bawah dekat kotak
+        // ketik, bukan mengambang di puncak kotak yang tinggi tetap. Begitu
+        // pesan sudah memenuhi/melebihi tinggi kotak, spacer otomatis gepeng
+        // dan perilaku gulirnya sama seperti biasa (pola yang sama dipakai
+        // mendatar di baris tab, lihat `_bangunAtas`).
+        const bungkus = new St.BoxLayout({ vertical: true, x_expand: true });
+        bungkus.add_child(new St.Widget({ y_expand: true }));
+        bungkus.add_child(riwayat);
         const gulir = new St.ScrollView({ style_class: 'memo-gulir memo-gulir-chat', x_expand: true,
-            hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, child: riwayat });
+            hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, child: bungkus });
+        // Header: judul, bersihkan, dan layar penuh. Tinggi area chat ikut berubah
+        // saat layar penuh (lihat _segarkanPenuh).
+        const header = new St.BoxLayout({ style_class: 'memo-chat-header', x_expand: true });
+        header.add_child(label('Chat Memo', 'memo-chat-judul', { x_expand: true }));
+        header.add_child(tombol('bersihkan', 'memo-btn-gelap memo-chip', () => {
+            tulis(`${SHM}/memo-ngobrol.riwayat.json`, '[]');
+            this._chatTertunda = null;
+            this._tandaChat = null;
+            this.segarkanChat();
+        }));
+        this._btnPenuh = tombol('layar penuh', 'memo-btn-gelap memo-chip', () => this._togelPenuh());
+        header.add_child(this._btnPenuh);
+        akar.add_child(header);
         akar.add_child(gulir);
         // Isi bertambah (pesan baru) -> gulir ke pesan terbaru. Menunggu
         // ukuran isi berubah, bukan idle: saat idle tata letak belum selesai.
@@ -1005,7 +1409,7 @@ export class PanelMemo {
         akar.add_child(lamp);
         const barisMasuk = new St.BoxLayout({ style_class: 'memo-chat-masuk', x_expand: true });
         const entri = new St.Entry({ style_class: 'memo-chat-entri', can_focus: true, x_expand: true,
-            hint_text: 'Tanya Memo…' });
+            hint_text: t('Tanya Memo…') });
         const kirim = () => {
             const teks = entri.get_text().trim();
             if (!teks)
@@ -1015,21 +1419,40 @@ export class PanelMemo {
             this.segarkanChat({ kamu: teks });
         };
         entri.clutter_text.connect('activate', kirim);
-        const mic = new St.Button({ style_class: 'memo-bulat', can_focus: true,
-            child: new St.Icon({ icon_name: 'audio-input-microphone-symbolic', icon_size: 16 }) });
-        mic.connect('clicked', () => {
-            tulis(`${SHM}/memo-ngobrol.minta`, '');
-            this._island.trigger('audio-input-microphone-symbolic', 'Mendengarkan...', 2000);
-        });
         const btnKirim = new St.Button({ style_class: 'memo-bulat memo-bulat-terang', can_focus: true,
             child: ikonPanah() });
         btnKirim.connect('clicked', kirim);
         barisMasuk.add_child(entri);
         barisMasuk.add_child(tombol('lampir', 'memo-btn-gelap', () => this._pilihBerkas(), { ikon: 'mail-attachment-symbolic' }));
-        barisMasuk.add_child(mic);
         barisMasuk.add_child(btnKirim);
         akar.add_child(barisMasuk);
         return { akar, riwayat, gulir, status, entri, teksLamp, lepas };
+    }
+
+    _togelPenuh() {
+        this._penuh = !this._penuh;
+        this._segarkanPenuh();
+    }
+
+    // Layar penuh: area chat memanjang mengikuti tinggi monitor utama. Kecil = 240 px
+    // seperti biasa. Kelas `memo-chat-penuh` melebarkan gelembung di CSS.
+    _segarkanPenuh() {
+        const c = this._chat;
+        if (!c)
+            return;
+        const penuh = !!this._penuh;
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (penuh)
+            c.akar.add_style_class_name('memo-chat-penuh');
+        else
+            c.akar.remove_style_class_name('memo-chat-penuh');
+        c.gulir.set_height(penuh && monitor ? Math.max(240, monitor.height - 320) : 240);
+        try {
+            const lbl = this._btnPenuh?.child?.get_children()?.[0];
+            lbl?.set_text(penuh ? 'kecil' : 'layar penuh');
+        } catch (e) {
+            console.error(`[dynamic-island] label layar penuh: ${e}`);
+        }
     }
 
     segarkanChat({ kamu = null } = {}) {
@@ -1038,17 +1461,19 @@ export class PanelMemo {
         riwayat = Array.isArray(riwayat) ? riwayat : [];
         if (kamu)
             this._chatTertunda = { teks: kamu, waktu: Date.now() };
-        const t = this._chatTertunda;
-        if (t) {
-            const sudah = riwayat.some(g => g.peran === 'kamu' && g.teks === t.teks);
-            if (sudah || Date.now() - t.waktu > 120000)
+        const tertunda = this._chatTertunda;
+        if (tertunda) {
+            const sudah = riwayat.some(g => g.peran === 'kamu' && g.teks === tertunda.teks);
+            if (sudah || Date.now() - tertunda.waktu > 120000)
                 this._chatTertunda = null;
             else
-                riwayat = [...riwayat, { peran: 'kamu', teks: t.teks }];
+                riwayat = [...riwayat, { peran: 'kamu', teks: tertunda.teks }];
         }
         const st = (bacaTeks(`${SHM}/memo-ngobrol.status`) ?? '').trim();
-        const otak = (bacaTeks(`${SHM}/memo-ngobrol.backend`) ?? '').trim() || 'otomatis';
-        c.status.text = st && !st.startsWith('jawab:') ? `Memo ${st.split(':')[0]}… · otak: ${otak}` : `otak: ${otak}`;
+        // Hasil menjawab terakhir (dari otak.py): Google berhasil, atau alasan gagalnya.
+        const info = bacaJson(`${SHM}/memo-ngobrol.otak`);
+        const otak = !info ? 'belum dicoba' : info.ok ? 'google' : (info.pesan ?? 'gagal').slice(0, 48);
+        c.status.text = st && !st.startsWith('jawab:') ? `${t('Memo')} ${t(st.split(':')[0])}… · ${t('Otak')}: ${t(otak)}` : `${t('Otak')}: ${t(otak)}`;
         // Dipanggil tiap detik selama tab terbuka: bangun ulang hanya bila berubah.
         const tanda = JSON.stringify(riwayat.slice(-50));
         if (tanda === this._tandaChat)
@@ -1056,12 +1481,12 @@ export class PanelMemo {
         this._tandaChat = tanda;
         c.riwayat.destroy_all_children();
         if (!riwayat.length)
-            c.riwayat.add_child(labelBungkus('Halo! Ketik pertanyaan, atau tekan mikrofon untuk bicara.', 'memo-langkah'));
+            c.riwayat.add_child(labelBungkus('Halo! Ketik pertanyaan untuk mulai ngobrol.', 'memo-langkah'));
         for (const g of riwayat.slice(-50)) {
             const kamuBicara = g.peran === 'kamu';
             const gel = new St.BoxLayout({ vertical: true, style_class: `memo-gelembung memo-gelembung-${g.peran}`,
                 x_align: kamuBicara ? Clutter.ActorAlign.END : Clutter.ActorAlign.START });
-            const siapa = new St.Label({ text: { kamu: 'kamu', memo: 'memo', galat: 'galat', info: 'info' }[g.peran] ?? String(g.peran),
+            const siapa = new St.Label({ text: t({ kamu: 'kamu', memo: 'memo', galat: 'galat', info: 'info' }[g.peran] ?? String(g.peran)),
                 style_class: 'memo-label-kecil memo-label-siapa' });
             gel.add_child(siapa);
             const teks = new St.Label({ text: g.teks ?? '', style_class: 'memo-gelembung-teks' });
@@ -1075,7 +1500,7 @@ export class PanelMemo {
 
     segarkanLampiran() {
         const l = bacaJson(`${SHM}/memo-lampiran.json`);
-        this._chat.teksLamp.text = l ? `📎 ${l.nama ?? l.path} — ikut ditanya` : '';
+        this._chat.teksLamp.text = l ? `📎 ${l.nama ?? l.path} — ${t('ikut ditanya')}` : '';
         this._chat.teksLamp.get_parent().visible = !!l;
     }
 
@@ -1104,82 +1529,329 @@ export class PanelMemo {
         }
     }
 
+    // --- Target: Habits, Journey (habitPola.js) --------------------------
+    // Data: ~/.config/memo/target.json. Berkas rusak dipindah ke .rusak, tidak ditimpa.
+    _pathTarget() {
+        return `${KONFIG()}/target.json`;
+    }
+
+    _hariIni() {
+        return GLib.DateTime.new_now_local().format('%Y-%m-%d');
+    }
+
+    bacaTargetData() {
+        const path = this._pathTarget();
+        const teks = bacaTeks(path);
+        try {
+            return bawaCeklis(bacaData(teks), this._hariIni());
+        } catch (e) {
+            console.error(`[dynamic-island] target.json rusak: ${e}`);
+            try {
+                GLib.rename(path, `${path}.rusak`);
+            } catch (e2) { /* biarkan */ }
+            return kosongData();
+        }
+    }
+
+    simpanTargetData(d) {
+        if (this.obsidianHidup)
+            d = this.tarikDariObsidian(d);
+        try {
+            GLib.mkdir_with_parents(KONFIG(), 0o700);
+            tulis(this._pathTarget(), tulisData(d));
+        } catch (e) {
+            console.error(`[dynamic-island] simpan target: ${e}`);
+        }
+        if (this.obsidianHidup)
+            this.syncObsidian(d);
+        this.eksporKalenderCsv(d);
+        this._dataOrnamen = d;
+        this._panggung?.queue_repaint();
+        this.segarkanTarget();
+    }
+
+    // Ekspor satu arah: kalender .ics (tenggat + jam kebiasaan) dan CSV riwayat.
+    // Berkas di ~/.local/share/memo/, bisa dilanggan dari aplikasi kalender apa pun.
+    eksporKalenderCsv(d) {
+        try {
+            const dir = GLib.build_filenamev([GLib.get_user_data_dir(), 'memo']);
+            GLib.mkdir_with_parents(dir, 0o755);
+            const hari = this._hariIni();
+            tulis(`${dir}/target.ics`, mdIcs(d, hari, `${hari.replace(/-/g, '')}T000000Z`));
+            tulis(`${dir}/habit.csv`, csvHabit(d));
+        } catch (e) {
+            console.error(`[dynamic-island] ekspor kalender: ${e}`);
+        }
+    }
+
+    // Penyambung Obsidian (satu arah): hanya menulis di <vault>/Memo/. Catatan lain
+    // di vault tidak disentuh. Dinyalakan dari atur -> Penyambung.
+    get obsidianHidup() {
+        return GLib.file_test(`${KONFIG()}/penyambung-obsidian`, GLib.FileTest.EXISTS);
+    }
+
+    syncObsidian(d) {
+        const vault = GLib.build_filenamev([GLib.get_home_dir(), 'Documents', 'himisbah']);
+        if (!GLib.file_test(vault, GLib.FileTest.IS_DIR)) {
+            console.error(`[dynamic-island] vault Obsidian tidak ada: ${vault}`);
+            return;
+        }
+        const akar = `${vault}/Memo`;
+        const hari = this._hariIni();
+        try {
+            GLib.mkdir_with_parents(`${akar}/Journey`, 0o755);
+            GLib.mkdir_with_parents(`${akar}/Harian`, 0o755);
+            tulis(`${akar}/Habits.md`, mdHabits(d, hari));
+            for (const j of d.journeys)
+                tulis(`${akar}/Journey/${namaBerkasAman(j.judul)}.md`, mdJourney(j, hari));
+            tulis(`${akar}/Harian/${hari}.md`, mdHarian(d, hari));
+        } catch (e) {
+            console.error(`[dynamic-island] sinkron Obsidian: ${e}`);
+        }
+    }
+
+    // Dua arah: centang di catatan Memo (Harian dan Journey) diterapkan ke data dulu.
+    // Catatan yang tidak ada atau rusak dilewati; data tidak pernah dihapus karenanya.
+    tarikDariObsidian(d) {
+        const vault = GLib.build_filenamev([GLib.get_home_dir(), 'Documents', 'himisbah']);
+        const akar = `${vault}/Memo`;
+        const hari = this._hariIni();
+        let hasil = d;
+        try {
+            const harian = bacaTeks(`${akar}/Harian/${hari}.md`);
+            if (harian)
+                hasil = terapkanHarianObsidian(hasil, hari, harian);
+            for (const j of hasil.journeys) {
+                const teks = bacaTeks(`${akar}/Journey/${namaBerkasAman(j.judul)}.md`);
+                if (teks)
+                    hasil = terapkanJourneyObsidian(hasil, j.id, teks);
+            }
+        } catch (e) {
+            console.error(`[dynamic-island] tarik Obsidian: ${e}`);
+        }
+        return hasil;
+    }
+
+    _togelObsidian() {
+        try {
+            GLib.mkdir_with_parents(KONFIG(), 0o700);
+            const path = `${KONFIG()}/penyambung-obsidian`;
+            if (this.obsidianHidup)
+                GLib.unlink(path);
+            else
+                tulis(path, '1');
+        } catch (e) {
+            console.error(`[dynamic-island] penyambung: ${e}`);
+        }
+        this._segarkanPenyambung();
+        if (this.obsidianHidup)
+            this.syncObsidian(this.bacaTargetData());
+    }
+
+    _bangunPenyambung() {
+        const box = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-sifat' });
+        this._teksObsidian = labelBungkus('', 'memo-langkah');
+        box.add_child(this._teksObsidian);
+        this._btnObsidian = tombol('Obsidian: off', 'memo-btn-gelap', () => this._togelObsidian());
+        box.add_child(this._btnObsidian);
+        this._segarkanPenyambung();
+        return box;
+    }
+
+    _segarkanPenyambung() {
+        const hidup = this.obsidianHidup;
+        this._teksObsidian.text = hidup
+            ? 'Obsidian: menulis ke vault/Memo/ setiap data berubah (satu arah)'
+            : 'Obsidian: mati';
+        try {
+            this._btnObsidian?.child?.get_children()?.[0]?.set_text(hidup ? 'Obsidian: on' : 'Obsidian: off');
+        } catch (e) { /* label tombol tidak tersedia */ }
+    }
+
+    // Tugas baru. Dengan `kefokus`, tugas ditautkan ke langkah pertama yang belum
+    // selesai dari journey yang sedang fokus (kalau ada).
+    _tambahCeklis(kefokus) {
+        const teks = this._entriCeklis.clutter_text.text.trim();
+        if (!teks)
+            return;
+        try {
+            const d = this.bacaTargetData();
+            let ref = null;
+            if (kefokus) {
+                const j = d.journeys.find(x => x.fokus);
+                const l = j?.langkah.find(x => !x.selesai);
+                if (j && l)
+                    ref = { journeyId: j.id, langkahId: l.id };
+            }
+            const hasil = tambahCeklis(d, `c-${Date.now()}`, teks, this._hariIni(), ref);
+            this._entriCeklis.clutter_text.text = '';
+            this.simpanTargetData(hasil);
+        } catch (e) {
+            this._targetInfo.text = `gagal: ${e.message}`;
+        }
+    }
+
+    _bangunTarget() {
+        const akar = new St.BoxLayout({ vertical: true, style_class: 'memo-tab-isi', x_expand: true });
+        this._targetHabit = new St.BoxLayout({ vertical: true, style_class: 'memo-target-daftar', x_expand: true });
+        this._targetJourney = new St.BoxLayout({ vertical: true, style_class: 'memo-target-daftar', x_expand: true });
+        this._targetInfo = label('', 'memo-langkah');
+
+        const tambahHabitBaris = new St.BoxLayout({ vertical: true, style_class: 'memo-baris-tombol', x_expand: true });
+        this._entriHabit = new St.Entry({ style_class: 'memo-chat-entri', can_focus: true, x_expand: true,
+            hint_text: 'kebiasaan | jam, mis. olahraga | 07:00' });
+        tambahHabitBaris.add_child(this._entriHabit);
+        tambahHabitBaris.add_child(tombol('tambah', 'memo-btn-gelap', () => {
+            const [nama, jam = ''] = this._entriHabit.clutter_text.text.split('|').map(x => x.trim());
+            if (!nama)
+                return;
+            if (jam && !jamSah(jam)) {
+                this._targetInfo.text = 'jam harus HH:MM, mis. 07:00';
+                return;
+            }
+            try {
+                const d = tambahHabit(this.bacaTargetData(), `h-${Date.now()}`, nama, jam || null);
+                this._entriHabit.clutter_text.text = '';
+                this.simpanTargetData(d);
+            } catch (e) {
+                this._targetInfo.text = `gagal: ${e.message}`;
+            }
+        }));
+
+        const tambahJourneyBaris = new St.BoxLayout({ vertical: true, style_class: 'memo-baris-tombol', x_expand: true });
+        this._entriJourney = new St.Entry({ style_class: 'memo-chat-entri', can_focus: true, x_expand: true,
+            hint_text: 'judul journey | langkah1; langkah2' });
+        tambahJourneyBaris.add_child(this._entriJourney);
+        tambahJourneyBaris.add_child(tombol('tambah', 'memo-btn-gelap', () => {
+            const [judul, langkah = ''] = this._entriJourney.clutter_text.text.split('|').map(x => x.trim());
+            if (!judul)
+                return;
+            const daftar = langkah.split(';').map(x => x.trim()).filter(Boolean);
+            try {
+                const d = tambahJourney(this.bacaTargetData(), `j-${Date.now()}`, judul, '', null, daftar);
+                this._entriJourney.clutter_text.text = '';
+                this.simpanTargetData(d);
+            } catch (e) {
+                this._targetInfo.text = `gagal: ${e.message}`;
+            }
+        }));
+
+        const tambahCeklisBaris = new St.BoxLayout({ vertical: true, style_class: 'memo-baris-tombol', x_expand: true });
+        this._entriCeklis = new St.Entry({ style_class: 'memo-chat-entri', can_focus: true, x_expand: true,
+            hint_text: 'tugas hari ini' });
+        tambahCeklisBaris.add_child(this._entriCeklis);
+        const tombolCeklis = new St.BoxLayout({ style_class: 'memo-baris-tombol', x_expand: true });
+        tombolCeklis.add_child(tombol('tambah', 'memo-btn-gelap', () => this._tambahCeklis(false)));
+        tombolCeklis.add_child(tombol('+ fokus', 'memo-btn-gelap', () => this._tambahCeklis(true)));
+        tambahCeklisBaris.add_child(tombolCeklis);
+        this._targetCeklis = new St.BoxLayout({ vertical: true, style_class: 'memo-target-daftar', x_expand: true });
+
+        // Tiap kelompok = satu kartu, ditumpuk ke bawah.
+        const kartuKelompok = (judul, daftar, tambah) => {
+            const k = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kartu-kolom', x_expand: true });
+            k.add_child(label(judul, 'memo-label-kelompok'));
+            k.add_child(daftar);
+            k.add_child(tambah);
+            return k;
+        };
+        akar.add_child(kartuKelompok('CEKLIS HARI INI', this._targetCeklis, tambahCeklisBaris));
+        akar.add_child(kartuKelompok('KEBIASAAN', this._targetHabit, tambahHabitBaris));
+        akar.add_child(kartuKelompok('JOURNEY', this._targetJourney, tambahJourneyBaris));
+        akar.add_child(this._targetInfo);
+        return { akar };
+    }
+
+    segarkanTarget() {
+        if (!this._targetHabit)
+            return;
+        const d = this.bacaTargetData();
+        const hari = this._hariIni();
+        this._targetHabit.destroy_all_children();
+        if (!d.habits.length)
+            this._targetHabit.add_child(labelBungkus('Belum ada kebiasaan. Tulis di bawah, lalu tandai tiap hari.', 'memo-langkah'));
+        for (const h of d.habits) {
+            const baris = new St.BoxLayout({ style_class: 'memo-target-baris', x_expand: true });
+            baris.add_child(label(h.jam ? `${h.nama}  ${h.jam}` : h.nama, 'memo-target-nama', { x_expand: true }));
+            const titik = gridHabit(h, hari, 7).map(x => (x.selesai ? '●' : '○')).join('');
+            baris.add_child(label(titik, 'memo-target-titik'));
+            baris.add_child(label(`${streakHabit(h, hari)}×`, 'memo-target-streak'));
+            const sudah = h.hari[hari] === true;
+            baris.add_child(tombol(sudah ? 'selesai' : 'tandai', sudah ? 'memo-btn-aktif memo-chip' : 'memo-btn-gelap memo-chip', () => {
+                this.simpanTargetData(catatHabit(this.bacaTargetData(), h.id, hari, !sudah));
+            }));
+            this._targetHabit.add_child(baris);
+        }
+
+        this._targetCeklis.destroy_all_children();
+        const daftarCeklis = ceklisHari(d, hari);
+        if (!daftarCeklis.length)
+            this._targetCeklis.add_child(labelBungkus('Belum ada tugas hari ini.', 'memo-langkah'));
+        for (const c of daftarCeklis) {
+            const baris = new St.BoxLayout({ style_class: 'memo-target-baris', x_expand: true });
+            const tertaut = c.langkahRef ? ' · tertaut journey' : '';
+            baris.add_child(label(`${c.selesai ? '☑' : '☐'}  ${c.teks}${tertaut}`, 'memo-langkah', { x_expand: true }));
+            baris.add_child(tombol(c.selesai ? 'batal' : 'selesai', 'memo-btn-gelap memo-chip', () => {
+                this.simpanTargetData(selesaikanCeklis(this.bacaTargetData(), c.id, !c.selesai));
+            }));
+            this._targetCeklis.add_child(baris);
+        }
+
+        this._targetJourney.destroy_all_children();
+        if (!d.journeys.length)
+            this._targetJourney.add_child(labelBungkus('Belum ada journey. Isi judul dan langkahnya di bawah.', 'memo-langkah'));
+        for (const j of d.journeys) {
+            const kartu = new St.BoxLayout({ vertical: true, style_class: j.fokus ? 'memo-target-kartu memo-target-fokus' : 'memo-target-kartu', x_expand: true });
+            const kepala = new St.BoxLayout({ style_class: 'memo-target-baris', x_expand: true });
+            kepala.add_child(label(j.judul, 'memo-target-nama', { x_expand: true }));
+            const st = statusTenggat(j, hari);
+            if (st)
+                kepala.add_child(label(st.terlewat ? 'lewat' : `${st.sisaHari} hari`, 'memo-target-streak'));
+            kepala.add_child(label(`${persenJourney(j)}%`, 'memo-target-streak'));
+            if (!j.fokus)
+                kepala.add_child(tombol('fokus', 'memo-btn-gelap memo-chip', () => this.simpanTargetData(fokuskanJourney(this.bacaTargetData(), j.id))));
+            kartu.add_child(kepala);
+            for (const l of j.langkah) {
+                const lb = new St.BoxLayout({ style_class: 'memo-target-baris', x_expand: true });
+                lb.add_child(label(`${l.selesai ? '☑' : '☐'}  ${l.teks}`, 'memo-langkah', { x_expand: true }));
+                lb.add_child(tombol(l.selesai ? 'batal' : 'selesai', 'memo-btn-gelap memo-chip', () => {
+                    this.simpanTargetData(selesaikanLangkah(this.bacaTargetData(), j.id, l.id, !l.selesai));
+                }));
+                kartu.add_child(lb);
+            }
+            this._targetJourney.add_child(kartu);
+        }
+        this._targetInfo.text = `koin ${d.koin}`;
+    }
+
+    // Pengingat kebiasaan: island menampilkan kabar saat jam kebiasaan lewat dan belum
+    // ditandai hari ini. Tiap kebiasaan hanya diingatkan sekali per hari (per sesi).
+    cekPengingat() {
+        try {
+            if (global.display.focus_window?.is_fullscreen())
+                return;     // ditunda: tidak ditandai, muncul lagi setelah layar penuh selesai
+            const hari = this._hariIni();
+            const jam = GLib.DateTime.new_now_local().format('%H:%M');
+            const jatuh = habitJatuhTempo(this.bacaTargetData(), hari, jam, this._pengingatDiingat);
+            for (const h of jatuh) {
+                this._pengingatDiingat.add(`${h.id}|${hari}`);
+                this._island.trigger('preferences-system-time-symbolic', `Waktunya: ${h.nama}`, 4000);
+            }
+        } catch (e) {
+            console.error(`[dynamic-island] pengingat: ${e}`);
+        }
+    }
+
     // --- Pengaturan ------------------------------------------------------
     _bangunAtur() {
         const akar = new St.BoxLayout({ style_class: 'memo-baris-kartu', x_expand: true });
         const kartu = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu', x_expand: true });
-        const bagian = (judul, isi) => {
-            const b = new St.BoxLayout({ style_class: 'memo-bagian' });
+        const kartuKanan = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu', x_expand: true });
+        const bagian = (judul, isi, tujuan = kartu) => {
+            const b = new St.BoxLayout({ vertical: true, style_class: 'memo-bagian' });
             b.add_child(label(judul, 'memo-bagian-judul'));
             b.add_child(isi);
-            kartu.add_child(b);
+            tujuan.add_child(b);
         };
-        const barisOtak = new St.BoxLayout({ style_class: 'memo-segmen' });
-        this._tombolOtak = OTAK.map(([id, nama]) => {
-            const b = tombol(nama, 'memo-btn-gelap', () => {
-                tulis(`${SHM}/memo-ngobrol.backend`, id);
-                this.segarkanAtur();
-            });
-            b._memoId = id;
-            barisOtak.add_child(b);
-            return b;
-        });
-        bagian('Otak AI', barisOtak);
-        const barisBaju = new St.BoxLayout({ style_class: 'memo-segmen' });
-        this._tombolBaju = OUTFITS.map(([id, nama, hue]) => {
-            const b = new St.Button({ style_class: 'memo-baju', can_focus: true, accessible_name: nama,
-                style: hue === null ? '' : `background-color: ${hsl(hue)};`,
-                child: hue === null ? new St.Icon({ icon_name: 'weather-clear-symbolic', icon_size: 12 }) : null });
-            b.connect('clicked', () => {
-                this._island.pilihWardrobe(id);
-                this.segarkanAtur();
-            });
-            b._memoId = id;
-            barisBaju.add_child(b);
-            return b;
-        });
-        this._namaBaju = label('', 'memo-langkah');
-        barisBaju.add_child(this._namaBaju);
-        bagian('Wardrobe', barisBaju);
-        // Warna latar island & panel (wardrobe = warna cahayanya).
-        const barisLatar = new St.BoxLayout({ style_class: 'memo-segmen' });
-        this._tombolLatar = Object.entries(WARNA_LATAR).map(([id, rgb]) => {
-            const b = new St.Button({ style_class: 'memo-baju memo-baju-latar', can_focus: true, accessible_name: id,
-                style: `background-color: rgb(${rgb.join(',')});` });
-            b._memoId = id;
-            b.connect('clicked', () => {
-                this._island.pilihLatar(id);
-                this.segarkanAtur();
-            });
-            barisLatar.add_child(b);
-            return b;
-        });
-        bagian('Warna island', barisLatar);
-        // Jenis kelamin & rupa dipilih sekali saat Memo lahir (wizard);
-        // di sini hanya nama.
-        const barisNama = new St.BoxLayout({ style_class: 'memo-segmen' });
-        this._entriNama = new St.Entry({ style_class: 'memo-chat-entri memo-entri-nama', can_focus: true, hint_text: 'Memo' });
-        this._entriNama.clutter_text.max_length = 16;
-        barisNama.add_child(this._entriNama);
-        barisNama.add_child(tombol('simpan', 'memo-btn-gelap', () => {
-            this._island.hidup?.ubahIdentitas({ nama: this._entriNama.get_text() || 'Memo' });
-            this.segarkanMemo();
-        }));
-        bagian('Nama Memo', barisNama);
-        // Memo hidup di desktop: sakelar, panggil, pulang, dan sifat.
-        const barisHidup = new St.BoxLayout({ style_class: 'memo-segmen' });
-        this._tombolHidup = tombol('Jalan-jalan: mati', 'memo-btn-gelap', () => {
-            const h = this._island.hidup;
-            h?.setAktif(!h.aktif);
-            this.segarkanAtur();
-        });
-        barisHidup.add_child(this._tombolHidup);
-        barisHidup.add_child(tombol('Panggil ke sini', 'memo-btn-gelap', () => {
-            this._island.menu.close();
-            this._island.hidup?.panggilKeSini();
-        }));
-        barisHidup.add_child(tombol('Pulang', 'memo-btn-gelap', () => this._island.hidup?.pulang()));
-        bagian('Jalan-jalan', barisHidup);
         const kolomSifat = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-sifat' });
         this._sliderSifat = SIFAT_MEMO.map(([nama, kiri, kanan]) => {
             const baris = new St.BoxLayout({ style_class: 'memo-sifat-baris' });
@@ -1199,43 +1871,79 @@ export class PanelMemo {
             this._island.mulaiDemo();
             this.pilihTab('beranda');
         }));
-        barisMemo.add_child(tombol('Folder suara', 'memo-btn-gelap', () => {
-            try {
-                const dir = `${KONFIG()}/suara`;
-                GLib.mkdir_with_parents(dir, 0o700);
-                Gio.AppInfo.launch_default_for_uri(`file://${dir}`, null);
-            } catch (e) {
-                console.error(`[dynamic-island] folder suara: ${e}`);
-            }
-            this._island.menu.close();
-        }));
         bagian('Memo', barisMemo);
+        bagian('AI Google', this._bangunAiGoogle(), kartuKanan);
+        bagian('Penyambung', this._bangunPenyambung(), kartuKanan);
         akar.add_child(kartu);
+        akar.add_child(kartuKanan);
         return { akar, kartu: null };
     }
 
+    // Kunci disimpan ke ~/.config/memo/google.key (izin 600), bukan ke pengaturan
+    // extension. Mode dan model ke ~/.config/memo/ai.json, dibaca otak.py tiap menjawab.
+    _bangunAiGoogle() {
+        const box = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-sifat' });
+        this._statusAi = labelBungkus('', 'memo-langkah');
+        box.add_child(this._statusAi);
+
+        const baris = new St.BoxLayout({ style_class: 'memo-baris-tombol', x_expand: true });
+        this._entriKunci = new St.Entry({ style_class: 'memo-chat-entri', can_focus: true, x_expand: true,
+            hint_text: 'tempel API key Google di sini' });
+        this._entriKunci.clutter_text.set_password_char('•');
+        baris.add_child(this._entriKunci);
+        baris.add_child(tombol('Simpan', 'memo-btn-gelap', () => this._simpanKunci()));
+        box.add_child(baris);
+
+        const mode = new St.BoxLayout({ style_class: 'memo-segmen' });
+        this._tombolMode = {};
+        for (const [id, judul] of [['hemat', 'Hemat'], ['seimbang', 'Seimbang']]) {
+            this._tombolMode[id] = tombol(judul, 'memo-btn-gelap', () => this._pilihMode(id));
+            mode.add_child(this._tombolMode[id]);
+        }
+        box.add_child(mode);
+        this._segarkanAiGoogle();
+        return box;
+    }
+
+    _bacaAiConfig() {
+        return bacaJson(`${KONFIG()}/ai.json`) ?? {};
+    }
+
+    _segarkanAiGoogle() {
+        const ada = GLib.file_test(`${KONFIG()}/google.key`, GLib.FileTest.EXISTS);
+        const mode = this._bacaAiConfig().mode === 'hemat' ? 'hemat' : 'seimbang';
+        this._statusAi.text = `${ada ? 'kunci tersimpan' : 'kunci belum ada'} · mode: ${mode}`;
+    }
+
+    _simpanKunci() {
+        const kunci = this._entriKunci.clutter_text.text.trim();
+        if (!kunci)
+            return;
+        try {
+            GLib.mkdir_with_parents(KONFIG(), 0o700);
+            const path = `${KONFIG()}/google.key`;
+            tulis(path, kunci);
+            GLib.chmod(path, 0o600);
+            this._entriKunci.clutter_text.text = '';
+        } catch (e) {
+            console.error(`[dynamic-island] simpan kunci: ${e}`);
+        }
+        this._segarkanAiGoogle();
+    }
+
+    _pilihMode(mode) {
+        try {
+            GLib.mkdir_with_parents(KONFIG(), 0o700);
+            const model = mode === 'hemat' ? 'gemini-flash-lite-latest' : 'gemini-flash-latest';
+            tulis(`${KONFIG()}/ai.json`, `${JSON.stringify({ mode, model }, null, 2)}\n`);
+        } catch (e) {
+            console.error(`[dynamic-island] pilih mode: ${e}`);
+        }
+        this._segarkanAiGoogle();
+    }
+
     segarkanAtur() {
-        const otak = (bacaTeks(`${SHM}/memo-ngobrol.backend`) ?? '').trim() || 'opencode';
-        for (const b of this._tombolOtak)
-            b.style_class = `memo-btn ${b._memoId === otak ? 'memo-btn-terang' : 'memo-btn-gelap'}`;
-        const baju = this._island.wardrobeAktif();
-        for (const b of this._tombolBaju) {
-            if (b._memoId === baju)
-                b.add_style_pseudo_class('checked');
-            else
-                b.remove_style_pseudo_class('checked');
-        }
-        this._namaBaju.text = OUTFITS.find(o => o[0] === baju)?.[1] ?? '';
-        for (const b of this._tombolLatar) {
-            if (b._memoId === this._island.latarAktif())
-                b.add_style_pseudo_class('checked');
-            else
-                b.remove_style_pseudo_class('checked');
-        }
         const h = this._island.hidup;
-        if (h && !this._entriNama.clutter_text.has_key_focus())
-            this._entriNama.set_text(h.hayat.nama);
-        this._tombolHidup.get_child().get_children().at(-1).text = h?.aktif ? 'Jalan-jalan: nyala' : 'Jalan-jalan: mati';
         const sifat = h?.sifat ?? {};
         for (const s of this._sliderSifat) {
             if (typeof sifat[s._memoSifat] === 'number')
@@ -1243,30 +1951,21 @@ export class PanelMemo {
         }
     }
 
-    // --- Suara Memo hidup/mati -------------------------------------------
-    get bisu() {
-        return GLib.file_test(`${KONFIG()}/bisu`, GLib.FileTest.EXISTS);
-    }
 
-    _togelSuara() {
-        try {
-            if (this.bisu) {
-                GLib.unlink(`${KONFIG()}/bisu`);
-            } else {
-                GLib.mkdir_with_parents(KONFIG(), 0o700);
-                GLib.file_set_contents(`${KONFIG()}/bisu`, '1');
-            }
-        } catch (e) {
-            console.error(`[dynamic-island] bisu: ${e}`);
-        }
-        this._segarkanSuara();
-    }
-
-    _segarkanSuara() {
-        this._ikonSuara.icon_name = this.bisu ? 'notifications-disabled-symbolic' : 'preferences-system-notifications-symbolic';
-    }
 
     destroy() {
+        if (this._timerPengingat) {
+            GLib.source_remove(this._timerPengingat);
+            this._timerPengingat = null;
+        }
+        if (this._timerAgenda) {
+            GLib.source_remove(this._timerAgenda);
+            this._timerAgenda = null;
+        }
+        if (this._timerJam) {
+            GLib.source_remove(this._timerJam);
+            this._timerJam = null;
+        }
         this._hentiPanggung();
         for (const b of this._ikatan ?? [])
             b.unbind();

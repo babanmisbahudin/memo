@@ -2,18 +2,13 @@
 import Cairo from 'cairo';
 import Gdk from 'gi://Gdk?version=4.0';
 
-import { LATAR, WARNA_KEADAAN, WARNA_LATAR, gambarCrt, jalurTangga, muatkan, normalkan, tulisBercahaya, warnaHue } from '../crt.js';
+import { LATAR, WARNA_KEADAAN, WARNA_LATAR, gambarCrt, jalurBundar, muatkan, normalkan, tulisBercahaya, warnaHue } from '../crt.js';
 import { lebarTeks } from '../hurufPiksel.js';
 
 let gagal = 0;
 let lolos = 0;
 const cek = (label, syarat) => {
-    if (syarat) {
-        lolos++;
-    } else {
-        gagal++;
-        console.log(`GAGAL: ${label}`);
-    }
+    if (syarat) { lolos++; } else { gagal++; console.log(`GAGAL: ${label}`); }
 };
 
 function gambar(l, t, fn) {
@@ -31,37 +26,62 @@ function gambar(l, t, fn) {
 }
 const terang = c => c[0] + c[1] + c[2];
 
-// --- jalur bersudut tangga ---
+// --- jalur bersudut membulat ---
 let p = gambar(200, 40, cr => {
-    jalurTangga(cr, 200, 40, { s: 2, atas: 0, bawah: 4 });
+    jalurBundar(cr, 200, 40, { atas: 0, bawah: 16 });
     cr.setSourceRGB(1, 1, 1);
     cr.fill();
 });
-cek('tangga: pojok kiri bawah kosong', p(0, 39)[3] === 0 && p(7, 39)[3] === 0);
-cek('tangga: anak tangga terbawah mulai di x = 8', p(8, 39)[3] === 255);
-cek('tangga: anak tangga berikutnya mulai di x = 6', p(5, 37)[3] === 0 && p(6, 37)[3] === 255);
-cek('tangga: pojok kanan bawah simetris', p(199, 39)[3] === 0 && p(191, 39)[3] === 255 && p(192, 39)[3] === 0);
-cek('tangga: sudut atas tetap siku (atas = 0)', p(0, 0)[3] === 255 && p(199, 0)[3] === 255);
-p = gambar(40, 40, cr => {
-    jalurTangga(cr, 40, 40, { s: 2, atas: 2, bawah: 0 });
+cek('bundar: pojok atas tetap siku (atas = 0)', p(0, 0)[3] === 255 && p(199, 0)[3] === 255);
+cek('bundar: pojok bawah kiri membulat (transparan di ujung)', p(0, 39)[3] === 0);
+cek('bundar: pojok bawah kanan membulat (transparan di ujung)', p(199, 39)[3] === 0);
+cek('bundar: tengah bawah tetap terisi', p(100, 39)[3] === 255);
+cek('bundar: tengah lebar tetap terisi', p(100, 20)[3] === 255);
+p = gambar(60, 60, cr => {
+    jalurBundar(cr, 60, 60, { atas: 20, bawah: 0 });
     cr.setSourceRGB(1, 1, 1);
     cr.fill();
 });
-cek('tangga: sudut atas bisa bertangga juga', p(0, 0)[3] === 0 && p(4, 0)[3] === 255 && p(0, 39)[3] === 255);
+cek('bundar: sudut atas bisa membulat juga', p(0, 0)[3] === 0 && p(0, 59)[3] === 255);
+cek('bundar: radius dijepit supaya tak melebihi separuh sisi', (() => {
+    let ok = true;
+    gambar(10, 10, cr => {
+        try {
+            jalurBundar(cr, 10, 10, { atas: 0, bawah: 1000 });
+            cr.setSourceRGB(1, 1, 1);
+            cr.fill();
+        } catch (e) { ok = false; }
+    });
+    return ok;
+})());
 
-// --- latar CRT ---
-p = gambar(200, 40, cr => gambarCrt(cr, 200, 40, { warna: WARNA_KEADAAN.diam }));
-cek('latar: tengah hitam fosfor', terang(p(100, 21)) < 40 && Math.abs(p(100, 21)[0] - LATAR[0]) < 12);
-cek('latar: pojok tangga tetap transparan', p(0, 39)[3] === 0);
-const pm = gambar(200, 40, cr => gambarCrt(cr, 200, 40, { warna: WARNA_KEADAAN.diam, latar: WARNA_LATAR.marun }));
-cek('warna island: latar marun dipakai', pm(100, 21)[0] > pm(100, 21)[2] + 10 && pm(100, 21)[0] >= 25);
-cek('warna island: semua latar gelap (teks putih terbaca)', Object.values(WARNA_LATAR).every(c => c[0] + c[1] + c[2] < 120));
-cek('latar: pendar tepi berwarna keadaan (hijau)', p(1, 21)[1] > p(1, 21)[0] + 10 && terang(p(1, 21)) > terang(p(100, 21)));
-cek('latar: scanline tiap 4 px', terang(p(100, 4)) > terang(p(100, 6)));
-const biru = gambar(200, 40, cr => gambarCrt(cr, 200, 40, { warna: WARNA_KEADAAN.kerja }));
-cek('latar: warna keadaan bekerja = biru', biru(1, 21)[2] > biru(1, 21)[0] + 10);
-const sapu = gambar(200, 40, cr => gambarCrt(cr, 200, 40, { warna: WARNA_KEADAAN.kerja, sapuan: 0.5 }));
-cek('latar: garis sapuan menerangi pitanya', terang(sapu(100, 21)) > terang(biru(100, 21)) + 10);
+// --- latar island/panel ---
+p = gambar(200, 60, cr => gambarCrt(cr, 200, 60, { warna: WARNA_KEADAAN.diam, bawah: 16 }));
+cek('latar: tengah hitam pekat', terang(p(100, 30)) < 40 && Math.abs(p(100, 30)[0] - LATAR[0]) < 12);
+cek('latar: pojok bawah membulat tetap transparan', p(0, 59)[3] === 0);
+cek('latar: atas siku tetap terisi', p(0, 0)[3] === 255);
+const pm = gambar(200, 60, cr => gambarCrt(cr, 200, 60, { warna: WARNA_KEADAAN.diam, latar: WARNA_LATAR.marun, bawah: 16 }));
+cek('warna island: latar marun dipakai', pm(100, 30)[0] > pm(100, 30)[2] + 10 && pm(100, 30)[0] >= 20);
+cek('warna island: latar gelap atau putih', Object.entries(WARNA_LATAR).every(([k, c]) => k === 'putih' ? c[0] + c[1] + c[2] > 700 : c[0] + c[1] + c[2] < 120));
+cek('latar: pendar tepi berwarna keadaan (hijau), lebih terang dari tengah',
+    p(2, 30)[1] > p(2, 30)[0] + 5 && terang(p(2, 30)) > terang(p(100, 30)));
+const biru = gambar(200, 60, cr => gambarCrt(cr, 200, 60, { warna: WARNA_KEADAAN.kerja, bawah: 16 }));
+cek('latar: warna keadaan bekerja = biru', biru(2, 30)[2] > biru(2, 30)[0] + 10);
+const sapu = gambar(200, 60, cr => gambarCrt(cr, 200, 60, { warna: WARNA_KEADAAN.kerja, sapuan: 0.5, bawah: 16 }));
+cek('latar: sapuan menerangi pitanya', terang(sapu(100, 30)) > terang(biru(100, 30)) + 5);
+
+// --- bevel (kilap) ---
+const dasar = o => gambar(200, 60, cr => gambarCrt(cr, 200, 60, { warna: WARNA_KEADAAN.kerja, bawah: 16, ...o }));
+const polos = dasar({}), poles = dasar({ kilap: true });
+cek('kilap: mati secara bawaan (panel tak berubah)', terang(polos(100, 2)) === terang(dasar({ kilap: false })(100, 2)));
+cek('kilap: kilau atas lebih terang', terang(poles(100, 1)) > terang(polos(100, 1)));
+cek('kilap: vinyet dasar lebih gelap', terang(poles(100, 58)) < terang(polos(100, 58)));
+cek('kilap: tengah tetap gelap (teks terbaca)', terang(poles(100, 30)) < 60);
+cek('kilap: pojok bawah tetap transparan', poles(0, 59)[3] === 0 && poles(199, 59)[3] === 0);
+cek('kilap: kilat peralihan menerangi', terang(dasar({ kilap: true, nyala: 1 })(100, 30)) > terang(poles(100, 30)));
+cek('kilap: napas menebalkan pendar tepi', terang(dasar({ kilap: true, napas: 1 })(2, 30)) >= terang(poles(2, 30)));
+const putihP = gambar(200, 60, cr => gambarCrt(cr, 200, 60, { latar: WARNA_LATAR.putih, kilap: true, bawah: 16 }));
+cek('kilap: latar putih tetap terang', terang(putihP(100, 30)) > 600);
 
 // --- teks bercahaya ---
 p = gambar(40, 30, cr => {
@@ -87,8 +107,8 @@ cek('muatkan: muat di lebar & diakhiri ...', lebarTeks(m, 2) <= 200 && m.endsWit
 cek('muatkan: teks pendek tidak diubah', muatkan('halo', 2, 200) === 'halo');
 
 const hijau = warnaHue(120), merahMuda = warnaHue(330);
-cek('warnaHue 120 = hijau fosfor', hijau[1] > 220 && hijau[0] < 140 && hijau[2] < 140);
-cek('warnaHue 330 = merah muda', merahMuda[0] > 220 && merahMuda[2] > merahMuda[1]);
+cek('warnaHue 120 = hijau', hijau[1] > 200 && hijau[0] < 150 && hijau[2] < 150);
+cek('warnaHue 330 = merah muda', merahMuda[0] > 200 && merahMuda[2] > merahMuda[1]);
 cek('warnaHue selalu 0..255', [0, 45, 205, 280, 359].every(h => warnaHue(h).every(v => v >= 0 && v <= 255)));
 
 console.log(`\n${lolos} lolos, ${gagal} gagal`);

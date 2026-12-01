@@ -2,7 +2,8 @@
 
 Tanggal: 2026-09-20
 
-Asisten AI pribadi untuk desktop GNOME, diwakili maskot robot bermata ekspresif
+MEMO adalah singkatan dari **Mini Everyday Mate Online**. Ini asisten AI
+pribadi untuk desktop GNOME, diwakili maskot robot bermata ekspresif
 yang menempel pada Dynamic Island (extension `dynamic-island@local`).
 
 ## Bentuk sistem
@@ -35,14 +36,25 @@ NetworkManager, dan MPRIS, jadi tidak ada mekanisme baru yang perlu dipelajari.
 
 ## Otak AI
 
-Memakai `claude` CLI yang sudah terpasang di `~/.local/bin/claude`, dipanggil
-non-interaktif (`claude -p`). Tidak perlu API key baru; memakai langganan yang
-sudah ada.
+Otak Memo satu-satunya adalah **AI lokal**: `llama-server` (llama.cpp) yang
+memuat model coder di `~/ai-lokal` (Qwen2.5-Coder 7B). Gratis, tanpa API key,
+tanpa telemetri, dan tanpa Ollama. Tidak ada backend cadangan.
+
+Server ini dikelola sebagai service sesuai-permintaan `ai-lokal.service`
+(tanpa `[Install]`, tidak pernah hidup sendiri). Tombol **ai: on/off** di panel
+Memo menyalakan atau mematikannya, supaya RAM kembali penuh saat main game.
+Service menulis penanda `/dev/shm/ai-lokal.hidup` yang dibaca panel. Selama
+mati, `otak.tanya()` langsung melapor "AI lokal sedang mati".
 
 Daemon mengirim prompt sistem yang memaksa balasan berbentuk JSON:
 
 ```json
-{ "say": "kalimat yang dibacakan", "command": "perintah shell atau null" }
+{
+  "think": "penalaran singkat (opsional)",
+  "say": "kalimat yang dibacakan",
+  "command": "perintah shell atau null",
+  "aksi": {"jenis": "url|aplikasi|folder|terminal", "target": "..."} 
+}
 ```
 
 ## Model keamanan

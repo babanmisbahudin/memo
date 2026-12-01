@@ -21,6 +21,7 @@ export const NEUTRAL = {
     mulut: 'tanpa',   // avatar: 'tanpa' | 'senyum' | 'w' | 'taring' | 'o'
     pipi: 'tanpa',    // avatar: 'tanpa' | 'merona' | 'bintik'
     mulutEkspresi: null, // ekspresi mengganti bentuk mulut (bila Memo bermulut)
+    terang: false,    // true = latar terang (mata hitam/gelap), false = latar gelap (mata putih)
 };
 
 export const EXPRESSIONS = {
@@ -129,7 +130,8 @@ export function drawFace(cr, width, height, params) {
 
     const cell = 2.1;
     const alpha = 0.72 + 0.28 * params.glow;
-    const color = [...(params.warnaMata ?? [0.95, 0.97, 1]), alpha]; // mata putih, atau warna avatar
+    const defaultMata = params.terang ? [0.1, 0.1, 0.12] : [0.95, 0.97, 1];
+    const color = [...(params.warnaMata ?? defaultMata), alpha]; // mata putih/gelap, atau warna avatar
     const iconColor = pixColor(params.hue, alpha);
     const iconWeight = Math.max(0, Math.min(1, params.iconAlpha));
 
@@ -137,9 +139,17 @@ export function drawFace(cr, width, height, params) {
     const arcWeight = smoothstep(0.35, 0.8, params.curve) * (1 - crossWeight);
     const plainWeight = Math.max(0, 1 - crossWeight - arcWeight);
 
+    // Titik lembut (bukan blok piksel siku): bulatan utama + pendar tipis
+    // di sekelilingnya, gaya LED bulat modern.
     function led(cx, cy, c) {
+        const r = cell * 0.46;
+        cr.setSourceRGBA(c[0], c[1], c[2], c[3] * 0.15);
+        cr.newSubPath();
+        cr.arc(cx, cy, r * 1.5, 0, 2 * Math.PI);
+        cr.fill();
         cr.setSourceRGBA(...c);
-        cr.rectangle(cx - cell * 0.375, cy - cell * 0.375, cell * 0.75, cell * 0.75);
+        cr.newSubPath();
+        cr.arc(cx, cy, r, 0, 2 * Math.PI);
         cr.fill();
     }
 
