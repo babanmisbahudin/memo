@@ -1164,6 +1164,16 @@ export class PanelMemo {
         this._kartuSistem.add_child(label('PENGATURAN CEPAT', 'memo-label-kelompok'));
         this._wadahSistem = new St.BoxLayout({ vertical: true });
         this._kartuSistem.add_child(this._wadahSistem);
+        // Menu daya bawaan (restart, matikan, ...) adalah popup terpisah yang tidak ikut
+        // pindah, jadi tombolnya dibuat sendiri. Restart/matikan/keluar memunculkan
+        // dialog konfirmasi GNOME (SessionManager), bukan langsung dijalankan.
+        this._kartuSistem.add_child(label('DAYA', 'memo-label-kelompok'));
+        const daya = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        for (const [nama, ikon, jenis] of [['suspend', 'weather-clear-night-symbolic', 'suspend'],
+            ['restart', 'system-reboot-symbolic', 'restart'], ['matikan', 'system-shutdown-symbolic', 'matikan'],
+            ['keluar', 'system-log-out-symbolic', 'keluar']])
+            daya.add_child(tombol(nama, 'memo-btn-gelap', () => this._aksiDaya(jenis), { ikon }));
+        this._kartuSistem.add_child(daya);
         akar.add_child(this._kartuSistem);
         // Kanan: kalender di atas, notifikasi laptop di bawah.
         const kanan = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-kolom-kanan' });
@@ -1183,6 +1193,36 @@ export class PanelMemo {
         this._tandaNotif = null;
         this._sistemDipindah = null;
         return { akar };
+    }
+
+    _aksiDaya(jenis) {
+        this._island.menu.close();
+        const sesi = (metode, param = null) => Gio.DBus.session.call('org.gnome.SessionManager',
+            '/org/gnome/SessionManager', 'org.gnome.SessionManager', metode, param, null,
+            Gio.DBusCallFlags.NONE, -1, null, (c, r) => {
+                try {
+                    c.call_finish(r);
+                } catch (e) {
+                    console.error(`[dynamic-island] daya ${jenis}: ${e}`);
+                }
+            });
+        if (jenis === 'restart') {
+            sesi('Reboot');
+        } else if (jenis === 'matikan') {
+            sesi('Shutdown');
+        } else if (jenis === 'keluar') {
+            sesi('Logout', new GLib.Variant('(u)', [0]));
+        } else if (jenis === 'suspend') {
+            Gio.DBus.system.call('org.freedesktop.login1', '/org/freedesktop/login1',
+                'org.freedesktop.login1.Manager', 'Suspend', new GLib.Variant('(b)', [true]), null,
+                Gio.DBusCallFlags.NONE, -1, null, (c, r) => {
+                    try {
+                        c.call_finish(r);
+                    } catch (e) {
+                        console.error(`[dynamic-island] suspend: ${e}`);
+                    }
+                });
+        }
     }
 
     // Cari kisi Pengaturan Cepat bawaan. Dipindahkan utuh (bukan disalin), jadi
@@ -1206,6 +1246,9 @@ export class PanelMemo {
             }
             const indeks = induk.get_children().indexOf(kisi);
             induk.remove_child(kisi);
+            // Tinggi alami saja: kalau melar, kisi menyisakan ruang kosong di tengah.
+            kisi.y_expand = false;
+            kisi.y_align = Clutter.ActorAlign.START;
             this._wadahSistem.add_child(kisi);
             this._sistemDipindah = { kisi, induk, indeks };
         } catch (e) {

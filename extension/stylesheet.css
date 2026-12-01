@@ -1652,3 +1652,30 @@
     background-color: transparent;
     padding: 0;
 }
+
+/* --- Tahap 8: sisa ungu di slider/panah pada kartu sistem --- */
+.memo-kartu-sistem .slider {
+    -slider-height: 6px;
+    -slider-background-color: #222839;
+    -slider-active-background-color: #3fd68a;
+    -slider-border-width: 0px;
+    -slider-handle-radius: 9px;
+    color: #eaeef8;
+}
+
+.memo-kartu-sistem .quick-toggle-arrow {
+    background-color: #232a3b;
+    color: #eaeef8;
+    border: 1px solid #232a3b;
+}
+
+.memo-kartu-sistem .quick-toggle-arrow:hover,
+.memo-kartu-sistem .quick-toggle-arrow:focus {
+    background-color: #2d3650;
+}
+
+.memo-kartu-sistem .quick-menu-toggle:checked .quick-toggle-arrow {
+    background-color: #2bb87a;
+    color: #06130d;
+    border-color: #2bb87a;
+}

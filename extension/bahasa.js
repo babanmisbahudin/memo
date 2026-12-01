@@ -2,6 +2,11 @@ import GLib from 'gi://GLib';
 
 const INGGRIS = {
     beranda: 'home',
+    DAYA: 'POWER',
+    suspend: 'suspend',
+    restart: 'restart',
+    matikan: 'power off',
+    keluar: 'log out',
     sistem: 'system',
     'PENGATURAN CEPAT': 'QUICK SETTINGS',
     'Pengaturan cepat tidak tersedia.': 'Quick settings are unavailable.',
