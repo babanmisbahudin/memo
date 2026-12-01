@@ -710,6 +710,12 @@ class Island {
     // menunggu, oleng saat agen bekerja, dan sesekali gerak iseng saat diam.
     _detakGerak() {
         this._detik++;
+        // Pengaman: mata di island hanya boleh hilang selagi Memo sungguh sedang
+        // jalan-jalan di desktop. Kalau tidak (mode jalan mati), pulihkan.
+        if (this._face.actor.opacity < 255 && !(this._hidup?.aktif && this._hidup?.diLuar)) {
+            console.log(`[dynamic-island] wajah dipulihkan (aktif=${this._hidup?.aktif}, diLuar=${this._hidup?.diLuar})`);
+            this._face.actor.opacity = 255;
+        }
         if (this._gerak.emoteAktif)
             return;
         if (this._tidur) {

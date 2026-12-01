@@ -26,6 +26,7 @@ import { gambarKotoran, gambarMakanan, gambarMemo, gambarPiksel, gambarTelur } f
 import { PINTASAN_BAWAAN, bacaPintasan, jalurPenuh } from './pintasanPola.js';
 import { t } from './bahasa.js';
 import { PemakaianTab } from './pemakaianTab.js';
+import { teksTanggal } from './indikatorSistem.js';
 import { bacaData, tulisData, kosongData, tambahHabit, catatHabit, streakHabit, gridHabit, tambahJourney, fokuskanJourney, selesaikanLangkah, persenJourney, statusTenggat, habitJatuhTempo, jamSah, namaBerkasAman, mdJourney, mdHabits, mdHarian, mdIcs, csvHabit, tambahCeklis, selesaikanCeklis, bawaCeklis, ceklisHari, terapkanHarianObsidian, terapkanJourneyObsidian } from './habitPola.js';
 import { langkahRumah, skorKebutuhan, MODE, AKTIVITAS, serahkan } from './hidup/rumah.js';
 import { deskripsiAktivitas } from './hidup/rumah-aktivitas.js';
@@ -319,6 +320,7 @@ export class PanelMemo {
         this._agenda = this._bangunAgenda();
         this._pengingatDiingat = new Set();
         this._timerJam = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
+            this._jam.text = teksTanggal(GLib.DateTime.new_now_local());
             this._panggung?.queue_repaint();
             return GLib.SOURCE_CONTINUE;
         });
@@ -359,17 +361,12 @@ export class PanelMemo {
         this._ikatan = [];
         const dm = Main.panel.statusArea.dateMenu;
         try {
-            if (dm?._clockDisplay)
-                this._ikatan.push(dm._clockDisplay.bind_property('text', this._jam, 'text', GObject.BindingFlags.SYNC_CREATE));
             if (dm?._indicator)
                 this._ikatan.push(dm._indicator.bind_property('visible', this._titikNotif, 'visible', GObject.BindingFlags.SYNC_CREATE));
         } catch (e) {
             console.error(`[dynamic-island] jam panel: ${e}`);
         }
-        if (!this._jam.text) {
-            const kini = GLib.DateTime.new_now_local();
-            this._jam.text = kini.format('%b %e  %H:%M');
-        }
+        this._jam.text = teksTanggal(GLib.DateTime.new_now_local());
         return this._tombolJam;
     }
 

@@ -185,7 +185,8 @@ export class IndikatorSistem {
         const hasil = { ikon: null, label: null };
         const jelajah = a => {
             for (const c of (a.get_children?.() ?? [])) {
-                const nama = c instanceof St.Icon ? (c.icon_name ?? c.gicon?.get_names?.()?.[0] ?? '') : '';
+                const nama = c instanceof St.Icon
+                    ? [c.icon_name, c.fallback_icon_name, c.gicon?.get_names?.()?.join(' ')].filter(Boolean).join(' ') : '';
                 if (c instanceof St.Icon && nama.includes('battery'))
                     hasil.ikon = hasil.ikon ?? c;
                 else if (c instanceof St.Label && /^\s*\d+\s*%\s*$/.test(c.text ?? ''))
@@ -203,8 +204,13 @@ export class IndikatorSistem {
             return;
         const { ikon, label } = this._cariBaterai(kotak);
         const induk = ikon?.get_parent();
-        if (!ikon || !induk)
-            return;      // tidak ada baterai (PC desktop): biarkan bawaan
+        if (!ikon || !induk) {
+            // Tidak ada baterai (PC desktop) atau struktur berbeda: biarkan bawaan.
+            const pohon = (a, d = 0) => d > 4 ? '' : (a.get_children?.() ?? []).map(c =>
+                `${c.constructor?.name}${c instanceof St.Icon ? `[${c.icon_name ?? c.gicon?.get_names?.()?.[0] ?? ''}]` : ''}(${pohon(c, d + 1)})`).join(',');
+            console.log(`[dynamic-island] ikon baterai bawaan tidak ditemukan: ${pohon(kotak)}`);
+            return;
+        }
         this._meter = new MeterBaterai();
         induk.insert_child_above(this._meter.actor, ikon);
         this._tambahan.push(this._meter.actor);
