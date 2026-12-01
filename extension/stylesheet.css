@@ -1524,3 +1524,97 @@
 .memo-tab-crt {
     padding: 0 12px;
 }
+
+/* =====================================================================
+   Tahap 6 (2026-12-01): indikator island dan Pengaturan Cepat bergaya Memo.
+   Widget tanggal/jam, Wi-Fi, suara, baterai di island adalah widget bawaan
+   GNOME yang dipindahkan ke island; di sini hanya tampilannya yang diganti
+   (perilakunya tetap). Untuk mengembalikan: hapus blok ini.
+   ===================================================================== */
+
+/* Pil indikator di island. */
+.dynamic-island-normal .panel-button {
+    background-color: #131722;
+    border: 1px solid #232a3b;
+    border-radius: 999px;
+    padding: 0 12px;
+    margin: 0 3px;
+    color: #eaeef8;
+    transition-duration: 150ms;
+}
+
+.dynamic-island-normal .panel-button:hover,
+.dynamic-island-normal .panel-button:focus {
+    background-color: #1d2332;
+    border-color: #3a4560;
+    color: #ffffff;
+}
+
+.dynamic-island-normal .panel-button:active,
+.dynamic-island-normal .panel-button:checked {
+    background-color: #eaeef8;
+    border-color: #eaeef8;
+    color: #0c0f16;
+}
+
+.dynamic-island-normal .clock {
+    font-size: 13px;
+    font-weight: 600;
+    color: inherit;
+}
+
+.dynamic-island-normal .system-status-icon {
+    icon-size: 15px;
+    color: inherit;
+}
+
+.dynamic-island-normal .power-status {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Popup Pengaturan Cepat: kartu gelap, aksen hijau Memo (bukan ungu tema). */
+.quick-toggle {
+    background-color: #181d2a;
+    border: 1px solid #232a3b;
+    border-radius: 18px;
+    color: #eaeef8;
+}
+
+.quick-toggle:hover,
+.quick-toggle:focus {
+    background-color: #1d2332;
+    border-color: #3a4560;
+}
+
+.quick-toggle:checked {
+    background-color: #3fd68a;
+    border-color: #3fd68a;
+    color: #06130d;
+}
+
+.quick-toggle:checked:hover,
+.quick-toggle:checked:focus {
+    background-color: #5fe3a2;
+}
+
+.quick-slider .slider {
+    -slider-height: 6px;
+    -slider-background-color: #222839;
+    -slider-active-background-color: #3fd68a;
+    -slider-border-width: 0px;
+    -slider-handle-radius: 9px;
+    color: #eaeef8;
+}
+
+.quick-settings-system-item .icon-button {
+    background-color: #181d2a;
+    border: 1px solid #232a3b;
+    color: #eaeef8;
+}
+
+.quick-settings-system-item .icon-button:hover,
+.quick-settings-system-item .icon-button:focus {
+    background-color: #1d2332;
+    border-color: #3a4560;
+}
