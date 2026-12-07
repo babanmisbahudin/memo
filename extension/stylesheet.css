@@ -1811,3 +1811,127 @@
     padding-top: 10px;
     padding-bottom: 10px;
 }
+
+/* --- Rumah piksel --- */
+.memo-panel .memo-kotak-memo {
+    min-width: 0;
+    max-width: 10000px;
+}
+.memo-lantai {
+    background-color: #4a3428;
+    border-top: 5px solid #6b4a36;
+    border-radius: 0 0 14px 14px;
+    padding: 6px;
+    spacing: 4px;
+}
+.memo-lantai-btn {
+    border-radius: 8px;
+    padding: 4px 0;
+    color: #d8c8bc;
+}
+.memo-lantai-btn:hover,
+.memo-lantai-btn:focus,
+.memo-lantai-btn:checked {
+    background-color: #2b1d15;
+    color: #ffffff;
+}
+.memo-lantai-teks {
+    font-size: 11px;
+}
+.memo-chip-baris {
+    spacing: 4px;
+}
+.memo-island-aksi {
+    spacing: 6px;
+    padding-left: 8px;
+}
+.memo-island-btn {
+    border: 2px solid #000000;
+    background-color: #222839;
+    color: #eceff7;
+    font-size: 11px;
+    padding: 1px 9px;
+}
+.memo-island-btn:hover,
+.memo-island-btn:focus {
+    border-color: #eceff7;
+}
+.memo-island-ya {
+    background-color: #eceff7;
+    color: #0b0e16;
+}
+.memo-island-tolak {
+    background-color: #3a2430;
+}
+
+.memo-panel .memo-kartu.memo-kotak-memo {
+    background-color: transparent;
+    border: none;
+    padding: 0;
+    spacing: 4px;
+}
+.memo-panel .memo-wadah-wajah {
+    border: 3px solid #000000;
+    border-radius: 6px;
+    padding: 0;
+}
+.memo-panel .memo-kartu.memo-kartu-kebutuhan,
+.memo-panel .memo-kartu.memo-kartu-aksi {
+    background-color: #1c2038;
+    border: 3px solid #000000;
+    border-radius: 6px;
+    padding: 8px 14px;
+}
+.memo-panel .memo-kartu-aksi .memo-btn {
+    border-radius: 6px;
+    background-color: #2b1d15;
+    border: 2px solid #000000;
+}
+.memo-panel .memo-kartu-aksi .memo-btn:hover,
+.memo-panel .memo-kartu-aksi .memo-btn:focus {
+    background-color: #4a3428;
+}
+.memo-panel .memo-kartu-aksi .memo-btn-aktif {
+    background-color: #5b4bb0;
+}
+
+/* Semua halaman bertema kamar: dinding biru malam, garis kotak tebal. */
+.memo-panel .memo-kartu,
+.memo-panel .memo-target-kartu,
+.memo-panel .memo-ubin,
+.memo-panel .memo-pintas {
+    background-color: #1c2038;
+    border: 3px solid #000000;
+    border-radius: 6px;
+}
+.memo-panel .memo-ubin:checked,
+.memo-panel .memo-pintas:hover,
+.memo-panel .memo-pintas:focus {
+    background-color: #5b4bb0;
+}
+.memo-panel .memo-btn {
+    border-radius: 6px;
+    border: 2px solid #000000;
+}
+.memo-panel .memo-chat-entri {
+    background-color: #2b1d15;
+    border: 2px solid #000000;
+    border-radius: 6px;
+}
+.memo-panel .memo-gelembung {
+    border: 3px solid #000000;
+    border-radius: 4px;
+}
+.memo-panel .memo-gelembung-kamu {
+    background-color: #5b4bb0;
+}
+.memo-panel .memo-gelembung-memo {
+    background-color: #eceff7;
+}
+.memo-panel .memo-gelembung-memo .memo-gelembung-teks {
+    color: #0b0e16;
+}
+.memo-panel .memo-label-kelompok {
+    color: #a9a3d6;
+    font-family: monospace;
+}

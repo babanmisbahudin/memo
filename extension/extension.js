@@ -10,6 +10,7 @@ import Gvc from 'gi://Gvc';
 
 import { RobotFace } from './robotFace.js';
 import { RobotService } from './robotService.js';
+import { buka as bukaLaptop } from './bukaLaptop.js';
 import { AgenStore, kalimatIsland, namaAgen, tickerSesi } from './agenStore.js';
 import { MemoShortcuts } from './shortcut.js';
 import { MemoHidup } from './hidup/memoHidup.js';
@@ -245,6 +246,11 @@ class Island {
         this._label = new LabelPiksel({ lebarMaks: 440, kelasBiasa: 'dynamic-island-label' });
         this._event.add_child(this._icon);
         this._event.add_child(this._label.actor);
+        // Tombol jawab/buka langsung di island, tanpa membuka panel.
+        this._aksiIsland = new St.BoxLayout({ style_class: 'memo-island-aksi', y_align: Clutter.ActorAlign.CENTER,
+            visible: false });
+        this._event.add_child(this._aksiIsland);
+        this._tandaAksi = '';
         this._event.reactive = true;
         this._event.connect('button-release-event', () => {
             this.menu.toggle();
@@ -304,7 +310,7 @@ class Island {
         if (this._izinTampil)
             return this._izinTampil;
         if (this._aktivitas)
-            return { iconName: 'system-run-symbolic', text: this._aktivitas };
+            return { iconName: 'system-run-symbolic', text: this._aktivitas, aksi: this._aksiSelesai };
         return null;
     }
 
@@ -314,6 +320,38 @@ class Island {
             return;
         this._icon.icon_name = isi.iconName ?? 'dialog-information-symbolic';
         this._label.text = isi.text;
+        this._segarkanAksiIsland(isi);
+    }
+
+    _segarkanAksiIsland(isi) {
+        const daftar = isi.aksi ?? [];
+        const tanda = daftar.map(a => a.id).join('|');
+        this._aksiIsland.visible = daftar.length > 0;
+        if (tanda === this._tandaAksi)
+            return;
+        this._tandaAksi = tanda;
+        this._aksiIsland.destroy_all_children();
+        for (const a of daftar) {
+            const b = new St.Button({ style_class: `memo-island-btn ${a.kelas ?? ''}`, label: a.teks, can_focus: true });
+            b.connect('clicked', () => a.jalan());
+            this._aksiIsland.add_child(b);
+        }
+    }
+
+    // Izinkan hanya ditawarkan di island bila perintahnya tampil utuh; yang
+    // panjang atau berbaris banyak harus dibaca dulu di panel.
+    _isiIzin(izin) {
+        const perintah = String(izin.perintah || izin.aksi || '');
+        const utuh = perintah.length > 0 && perintah.length <= 34 && !perintah.includes('\n');
+        const siapa = namaAgen(izin.agen);
+        return {
+            iconName: 'dialog-password-symbolic',
+            text: utuh ? `${siapa} minta izin: ${perintah}` : `${siapa} minta izin${izin.proyek ? ` · ${izin.proyek}` : ''}`,
+            aksi: utuh
+                ? [{ id: `tolak-${izin.id}`, teks: 'Tolak', kelas: 'memo-island-tolak', jalan: () => this.jawabIzin('deny') },
+                    { id: `izin-${izin.id}`, teks: 'Izinkan', kelas: 'memo-island-ya', jalan: () => this.jawabIzin('allow') }]
+                : [{ id: `lihat-${izin.id}`, teks: 'Lihat', jalan: () => this.bukaTab('beranda') }],
+        };
     }
 
     _segarkanAgen(store) {
@@ -371,10 +409,11 @@ class Island {
         this._tandaAgen = tanda;
 
         // Island: izin menempel sampai dijawab; aktivitas agen jadi ticker.
-        this._izinTampil = izin
-            ? { iconName: 'dialog-password-symbolic', text: `${namaAgen(izin.agen)} minta izin · klik untuk jawab` }
-            : null;
+        this._izinTampil = izin ? this._isiIzin(izin) : null;
         this._aktivitas = aktif ? kalimatIsland(aktif) : null;
+        this._aksiSelesai = aktif?.status === 'selesai' && aktif.cwd
+            ? [{ id: `buka-${aktif.id}`, teks: 'Buka', jalan: () => bukaLaptop('folder', aktif.cwd) }]
+            : [];
         this._renderEvent();
         this._segarkanMini(store);
         this._update();

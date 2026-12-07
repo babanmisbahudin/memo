@@ -282,13 +282,13 @@ export class PanelMemo {
 
         this._isi = new St.Widget({ layout_manager: new Clutter.BinLayout(), x_expand: true });
         this._panelIsi.add_child(this._isi);
+        this._panelIsi.add_child(this._bangunMenu());
 
         // Beranda: kiri Memo hidup, kanan yang butuh perhatian, bawah pintasan.
         this._beranda = new St.BoxLayout({ vertical: true, style_class: 'memo-beranda', x_expand: true });
-        const atasBeranda = new St.BoxLayout({ style_class: 'memo-baris-kartu', x_expand: true });
         this._wajah = this._bangunAvatar();
         this._memo = this._bangunKotakMemo();
-        atasBeranda.add_child(this._memo.kotak);
+        // Satu kolom: agen (bila ada), kebutuhan, kamar, tombol rawat.
         const kanan = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-kolom-kanan' });
         // Status agen ("2 berjalan", "memo-agen mati") di atas kartunya; baris
         // atas panel terlalu sempit untuk tab huruf piksel + jam + status.
@@ -305,18 +305,22 @@ export class PanelMemo {
         });
         this._kartuPill.add_child(this._kisi);
         kanan.add_child(this._kartuUtama);
-        kanan.add_child(this._memo.kebutuhan);
-        kanan.add_child(this._memo.aksi);
         kanan.add_child(this._kartuPill);
-        atasBeranda.add_child(kanan);
-        this._beranda.add_child(atasBeranda);
+        kanan.add_child(this._memo.kebutuhan);
+        kanan.add_child(this._memo.kotak);
+        kanan.add_child(this._memo.aksi);
+        this._beranda.add_child(kanan);
         this._pintasan = new St.BoxLayout({ style_class: 'memo-pintasan', x_expand: true });
-        this._beranda.add_child(this._pintasan);
         this.segarkanPintasan();
 
         this._riwayatTab = this._bangunRiwayat();
         this._chat = this._bangunChat();
         this._atur = this._bangunAtur();
+        // Isi Atur berjajar; pintasan di bawahnya.
+        const aturKolom = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-kolom-kanan' });
+        aturKolom.add_child(this._atur.akar);
+        aturKolom.add_child(this._pintasan);
+        this._atur.akar = aturKolom;
         this._targetTab = this._bangunTarget();
         this._agenda = this._bangunAgenda();
         this._pengingatDiingat = new Set();
@@ -390,18 +394,45 @@ export class PanelMemo {
     _bangunAtas() {
         const atas = new St.BoxLayout({ style_class: 'memo-panel-atas', x_expand: true });
         this._tombolTab = {};
-        for (const [id, nama] of [['beranda', 'beranda'], ['riwayat', 'riwayat'], ['chat', 'chat'], ['agenda', 'sistem'], ['target', 'target'], ['pakai', 'pakai'], ['atur', 'atur']]) {
-            const teks = label(nama, 'memo-tab-teks');
-            const b = new St.Button({ style_class: 'memo-tab-crt', can_focus: true, child: teks,
-                y_align: Clutter.ActorAlign.CENTER });
-            b.connect('clicked', () => this.pilihTab(id));
-            this._tombolTab[id] = b;
-            atas.add_child(b);
+        // Chip sub-halaman: dua halaman yang berbagi satu menu bawah.
+        this._chip = [];
+        for (const grup of [['target', 'riwayat'], ['agenda', 'pakai']]) {
+            const baris = new St.BoxLayout({ style_class: 'memo-chip-baris', visible: false });
+            for (const id of grup) {
+                const c = new St.Button({ style_class: 'memo-tab-crt', can_focus: true,
+                    child: label({ target: 'target', riwayat: 'riwayat', agenda: 'sistem', pakai: 'pakai' }[id], 'memo-tab-teks') });
+                c.connect('clicked', () => this.pilihTab(id));
+                this._tombolTab[id] = c;
+                baris.add_child(c);
+            }
+            this._chip.push([grup, baris]);
+            atas.add_child(baris);
         }
         atas.add_child(new St.Widget({ x_expand: true }));
         atas.add_child(this._bangunJam());
         atas.add_child(this._bangunIkonSistem());
         return atas;
+    }
+
+    // Menu di "lantai kamar": lima tempat.
+    _bangunMenu() {
+        const menu = new St.BoxLayout({ style_class: 'memo-lantai', x_expand: true });
+        menu.layout_manager.homogeneous = true;
+        this._menuBawah = [];
+        for (const [grup, nama, ikon] of [[['beranda'], 'kamar', 'go-home-symbolic'], [['chat'], 'chat', 'user-available-symbolic'],
+            [['target', 'riwayat'], 'agenda', 'x-office-calendar-symbolic'], [['agenda', 'pakai'], 'laptop', 'computer-symbolic'],
+            [['atur'], 'atur', 'emblem-system-symbolic']]) {
+            const isi = new St.BoxLayout({ vertical: true, x_align: Clutter.ActorAlign.CENTER });
+            isi.add_child(new St.Icon({ icon_name: ikon, icon_size: 18, x_align: Clutter.ActorAlign.CENTER }));
+            isi.add_child(label(nama, 'memo-lantai-teks', { x_align: Clutter.ActorAlign.CENTER }));
+            const b = new St.Button({ style_class: 'memo-lantai-btn', can_focus: true, child: isi, x_expand: true });
+            b.connect('clicked', () => this.pilihTab(grup[0]));
+            if (grup.length === 1)
+                this._tombolTab[grup[0]] = b;
+            this._menuBawah.push([grup, b]);
+            menu.add_child(b);
+        }
+        return menu;
     }
 
     _bangunAvatar() {
@@ -445,6 +476,14 @@ export class PanelMemo {
             else
                 b.remove_style_pseudo_class('checked');
         }
+        for (const [grup, b] of this._menuBawah) {
+            if (grup.includes(id))
+                b.add_style_pseudo_class('checked');
+            else
+                b.remove_style_pseudo_class('checked');
+        }
+        for (const [grup, baris] of this._chip)
+            baris.visible = grup.includes(id);
         // Wajah besar ikut pindah ke kartu yang sedang tampil.
         this._wajah.bingkai.get_parent()?.remove_child(this._wajah.bingkai);
         // Beranda kini memakai panggung Memo; wajah besar tidak dipasang.
@@ -488,7 +527,7 @@ export class PanelMemo {
         // Panggung: badan Memo utuh (warna, aksesori, noda, telur) dan
         // animasi rawat. Panel terbuka = Memo di island, jadi rawat dimainkan
         // di sini, bukan di desktop.
-        const panggung = new St.DrawingArea({ x_expand: true, y_expand: true, height: 130, reactive: false });
+        const panggung = new St.DrawingArea({ x_expand: true, y_expand: true, height: 200, reactive: false });
         panggung.connect('repaint', () => this._gambarPanggung(panggung));
         panggung.connect('destroy', () => this._hentiPanggung());
         wadahWajah.add_child(panggung);
@@ -555,6 +594,9 @@ export class PanelMemo {
         rawatAtas.add_child(rawatDi('cebok', h => h?.cebok()));
         rawatAtas.add_child(rawatDi('obat', h => h?.obati()));
         aksi.add_child(rawatAtas);
+        rawatAtas.layout_manager.homogeneous = true;
+        for (const b of rawatAtas.get_children())
+            b.x_expand = true;
         const kontrol = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
         kontrol.add_child(tombol('panggil', 'memo-btn-gelap', () => {
             this._island.menu.close();
@@ -571,6 +613,9 @@ export class PanelMemo {
         });
         kontrol.add_child(jalan);
         aksi.add_child(kontrol);
+        kontrol.layout_manager.homogeneous = true;
+        for (const b of kontrol.get_children())
+            b.x_expand = true;
 
         const normal = [...kotak.get_children().filter(c => c !== wizard), kebutuhan, aksi];
         return { kotak, wadahWajah, status, batang, jalan, wizard, judulWizard, tombolStudio, normal, aktivitas, kebahagiaan, kebutuhan, aksi };
@@ -650,6 +695,33 @@ export class PanelMemo {
         gambarKalenderDinding(cr, W - 130, 10, 66, 64, kisiKalender(now.get_year(), now.get_month(), hari));
     }
 
+    // Dinding biru malam, jendela, lantai kayu, kasur, dan pot — kotak
+    // piksel saja, digambar di belakang Memo.
+    _gambarKamar(cr, l, t) {
+        const kotak = (x, y, w, h, [r, g, b]) => {
+            cr.setSourceRGB(r / 255, g / 255, b / 255);
+            cr.rectangle(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+            cr.fill();
+        };
+        const lantai = t - 26;
+        kotak(0, 0, l, lantai, [34, 38, 70]);
+        kotak(0, lantai, l, 6, [107, 74, 54]);
+        kotak(0, lantai + 6, l, t - lantai - 6, [74, 52, 40]);
+        const jx = l * 0.2, jy = 36;
+        kotak(jx, jy, 88, 72, [107, 74, 54]);
+        kotak(jx + 6, jy + 6, 76, 60, [12, 18, 48]);
+        kotak(jx + 56, jy + 16, 12, 12, [236, 239, 247]);
+        const bx = l * 0.68;
+        kotak(bx, lantai - 34, 118, 34, [123, 107, 208]);
+        kotak(bx, lantai - 44, 118, 10, [236, 239, 247]);
+        kotak(bx + 112, lantai - 60, 10, 60, [107, 74, 54]);
+        const px = l * 0.08;
+        kotak(px, lantai - 20, 28, 20, [184, 98, 70]);
+        kotak(px + 10, lantai - 44, 8, 24, [47, 150, 92]);
+        kotak(px, lantai - 38, 10, 8, [63, 190, 118]);
+        kotak(px + 18, lantai - 52, 10, 8, [63, 190, 118]);
+    }
+
     _gambarPanggung(area) {
         const cr = area.get_context();
         try {
@@ -658,12 +730,10 @@ export class PanelMemo {
             const hy = h?.hayat;
             if (!hy)
                 return;
-            const s = 0.78;
+            this._gambarKamar(cr, l, t);
+            const s = 0.9;
             cr.scale(s, s);
-            const cx = Math.round(l / 2 / s), lantai = Math.round((t - 8) / s);
-            cr.setSourceRGB(0.2, 0.22, 0.24);
-            cr.rectangle(0, lantai, l / s, 2);
-            cr.fill();
+            const cx = Math.round(l / 2 / s), lantai = Math.round((t - 26) / s);
             this._gambarOrnamen(cr, l / s, t / s);
             for (let i = 0; i < Math.min(3, hy.kotoran ?? 0); i++)
                 gambarKotoran(cr, cx + 110 + i * 34, lantai);

@@ -84,7 +84,7 @@ pr = hook(izin, latar=True)
 k = tunggu(lambda k: k["kartu"])
 cek("kartu izin muncul", k["kartu"], k)
 cek("perintah persis di kartu", k["perintah"] == "npm run migrate -- --env production", k["perintah"])
-cek("island menempel izin", k["label"] == "Claude minta izin · klik untuk jawab", k["label"])
+cek("island menempel izin (perintah panjang: hanya Lihat)", k["label"] == "Claude minta izin · toko" and ev("return memoUji.island()._aksiIsland.get_children().map(b => b.label);") == ["Lihat"], k["label"])
 cek("ekspresi bingung saat izin", k["eks"] == "bingung", k["eks"])
 cek("island CRT: izin menunggu -> kuning berdenyut", ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];") == ["240,180,41", "denyut"], ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];"))
 potret("2-island-izin", (500, 0, 600, 60))
@@ -173,7 +173,7 @@ cek("Beranda: pintasan bawaan + tambah", k.get("pin") == ["YouTube", "Obsidian",
 ev("memoUji.island().menu.open(); return true;"); time.sleep(0.6)
 j = ev("""const i = memoUji.island(); const p = i._panel; const dm = memoUji.Main.panel.statusArea.dateMenu;
           const [bx] = i.menu.box.get_transformed_position(); const [jx] = p._tombolJam.get_transformed_position();
-          const t = p._tombolTab.atur; const [tx] = t.get_transformed_position();
+          const t = p._tombolTab.riwayat; const [tx] = t.get_transformed_position();
           return {jam: p._jam.text, asli: dm._clockDisplay.text, tabKanan: Math.round(tx + t.width), jamKiri: Math.round(jx),
                   jamKanan: Math.round(jx + p._tombolJam.width), panelKanan: Math.round(bx + i.menu.box.width),
                   tampak: p._tombolJam.visible && p._tombolJam.mapped, terpotong: p._jam.clutter_text.get_layout().is_ellipsized()};""")
