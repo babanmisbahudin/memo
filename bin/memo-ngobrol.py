@@ -47,6 +47,7 @@ def tambah_riwayat(peran, teks):
 
 
 def jawab(pertanyaan):
+    tambah_riwayat("kamu", pertanyaan)
     tulis_atomik(BERKAS_STATUS, "pikir")
     try:
         say, _command, backend, galat, _aksi = otak.tanya(pertanyaan)

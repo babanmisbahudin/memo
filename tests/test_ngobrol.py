@@ -99,5 +99,17 @@ with tempfile.TemporaryDirectory() as d:
         daemon.terminate()
         daemon.wait(5)
 
+# Layanan chat mencatat pertanyaan sebelum jawabannya.
+import importlib.util
+_shm = tempfile.mkdtemp()
+os.environ["MEMO_SHM"] = _shm
+_spec = importlib.util.spec_from_file_location("memo_ngobrol", pathlib.Path(__file__).resolve().parent.parent / "bin" / "memo-ngobrol.py")
+ng = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ng)
+ng.otak.tanya = lambda q: ("hai juga", "", "google", "", None)
+ng.jawab("halo")
+cek("riwayat chat: pertanyaan lalu jawaban",
+    [(g["peran"], g["teks"]) for g in ng.baca_riwayat()] == [("kamu", "halo"), ("memo", "hai juga")])
+
 print(f"\n{lolos} lolos, {gagal} gagal")
 sys.exit(1 if gagal else 0)
