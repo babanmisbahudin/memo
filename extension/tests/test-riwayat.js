@@ -16,11 +16,11 @@ const jam = (j, m = 0, hari = 18) => new Date(2026, 9, hari, j, m).getTime();
 const r = new Riwayat();
 cek('tambah agen', r.tambah({ jenis: 'agen', judul: 'claude · toko selesai', isi: '+2 -1', warna: '#3fb950',
     buka: { jenis: 'folder', target: '/home/x/toko' } }, jam(23, 4)));
-cek('tambah kabar', r.tambah({ jenis: 'kabar', judul: 'LebihTeratur', isi: 'Pembayaran masuk',
+cek('tambah kabar', r.tambah({ jenis: 'kabar', judul: 'Toko', isi: 'Pembayaran masuk',
     buka: { jenis: 'url', target: 'https://contoh.id/x' } }, jam(22, 51)));
 cek('tambah notifikasi', r.tambah({ jenis: 'notifikasi', judul: 'Telegram', isi: '3 pesan' }, jam(21, 15)));
 let d = r.hariIni('semua', jam(23, 30));
-cek('hari ini: terbaru di atas', d.map(e => e.judul).join('|') === 'claude · toko selesai|LebihTeratur|Telegram');
+cek('hari ini: terbaru di atas', d.map(e => e.judul).join('|') === 'claude · toko selesai|Toko|Telegram');
 cek('saring agen', r.hariIni('agen', jam(23, 30)).length === 1 && r.hariIni('agen', jam(23, 30))[0].jenis === 'agen');
 cek('saring kabar', r.hariIni('kabar', jam(23, 30)).length === 1);
 cek('saring notifikasi', r.hariIni('notifikasi', jam(23, 30)).length === 1);

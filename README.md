@@ -18,7 +18,7 @@ adalah fitur tambahan yang bisa dipasang sesuai kebutuhan.
 |---|---|---|
 | Wajah + island | `extension/` (GNOME Shell), wajah Cairo, gerak piksel ala Mochi, D-Bus `org.himisbah.Robot` | [arsitektur.md](docs/arsitektur.md), [fase-1-wajah-ekspresif.md](docs/fase-1-wajah-ekspresif.md) |
 | Sesi agen & izin | hook Claude Code/OpenCode → `memo-agen` → island | [integrasi-agen.md](docs/integrasi-agen.md) |
-| Kabar LebihTeratur | vendor daftar, chat, pembayaran → notifikasi laptop | [integrasi-agen.md](docs/integrasi-agen.md#kabar-lebihteratur) |
+| Plugin | sumber kabar tambahan milikmu → notifikasi laptop | [integrasi-agen.md](docs/integrasi-agen.md#plugin) |
 | Ngobrol | `memo-suara` (whisper + otak.py: **AI lokal via llama-server**, dinyalakan/dimatikan dari tombol `ai` di panel; suara lewat `bin/memo`) | [arsitektur.md](docs/arsitektur.md) |
 | Suara | `bin/memo` — edge-tts Gadis + efek "tiny robot" (imut, speaker mungil), cache, cadangan espeak | [suara-memo.md](docs/suara-memo.md) |
 | Kelola laptop | "buka youtube / terminal / folder memo" dari chat & suara | [kelola-laptop.md](docs/kelola-laptop.md) |

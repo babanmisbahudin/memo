@@ -18,6 +18,7 @@ Aksi = dict {"jenis", "target", "label"}:
 """
 
 import os
+import json
 import re
 from urllib.parse import quote_plus, urlparse
 
@@ -49,9 +50,22 @@ SITUS = {
     "vercel": ("https://vercel.com/dashboard", "Vercel"),
     "render": ("https://dashboard.render.com", "Render"),
     "notion": ("https://www.notion.so", "Notion"),
-    "lebihteratur": ("https://own.lebihteratur.com/admin", "LebihTeratur"),
-    "lebih teratur": ("https://own.lebihteratur.com/admin", "LebihTeratur"),
 }
+
+
+def situs_pribadi(jalur=None):
+    """Alamat milik pengguna: ~/.config/memo/situs.json {"nama": [url, label]}."""
+    dasar = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    try:
+        with open(jalur or os.path.join(dasar, "memo", "situs.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        return {str(k).lower(): (str(v[0]), str(v[1])) for k, v in data.items()
+                if str(v[0]).startswith(("https://", "http://"))}
+    except (OSError, ValueError, AttributeError, TypeError, IndexError, KeyError):
+        return {}
+
+
+SITUS.update(situs_pribadi())
 
 # Kandidat .desktop berurutan; "?kata" = cari lewat pencarian aplikasi GNOME.
 APLIKASI = {

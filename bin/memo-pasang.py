@@ -247,7 +247,7 @@ WantedBy=graphical-session.target
 LAYANAN = {
     "memo-agen.service": ("Memo — sesi agen coding & kartu izin (ala Coucou)",
                           f"/usr/bin/python3 {AKAR / 'memo-agen.py'}"),
-    "memo-integrasi.service": ("Memo — pill integrasi + kabar LebihTeratur",
+    "memo-integrasi.service": ("Memo — pill integrasi + plugin",
                                f"/usr/bin/python3 {AKAR / 'memo-integrasi.py'}"),
 }
 

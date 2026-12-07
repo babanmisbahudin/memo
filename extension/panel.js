@@ -42,7 +42,7 @@ const SIFAT_MEMO = [['penasaran', 'cuek', 'penasaran'], ['aktif', 'malas', 'akti
 const WARNA = {
     claude: '#D97757', 'claude-desktop': '#D97757', opencode: '#cfd6dd', gemini: '#4285F4',
     codex: '#10A37F', copilot: '#8b6cf0', amp: '#FFAA00', cursor: '#9b7cf6', memo: '#3fb950',
-    lebihteratur: '#3fd9b8', github: '#a5b1c2', vercel: '#e6edf3', notion: '#d4d4d4', lainnya: '#9aa4b2',
+    github: '#a5b1c2', vercel: '#e6edf3', notion: '#d4d4d4', lainnya: '#9aa4b2',
 };
 const NAMA_AGEN = {
     claude: 'Claude Code', 'claude-desktop': 'Claude Desktop', opencode: 'OpenCode', gemini: 'Gemini CLI',
@@ -144,8 +144,9 @@ class BarRapi {
         this._nilai = 0;
         this.actor = new St.Widget({ width: lebar, height: tinggi, style_class: 'memo-bar-trek',
             layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER });
+        // x_expand wajib: tanpanya BinLayout mengabaikan x_align dan isi di tengah.
         this._isi = new St.Widget({ style_class: 'memo-bar-isi', height: tinggi, width: 0,
-            x_align: Clutter.ActorAlign.START });
+            x_expand: true, x_align: Clutter.ActorAlign.START });
         this._isi.set_style(`background-color: rgb(${warna.join(',')});`);
         this.actor.add_child(this._isi);
     }
@@ -297,7 +298,7 @@ export class PanelMemo {
         this._info = new St.BoxLayout({ vertical: true, style_class: 'memo-info', x_expand: true,
             y_align: Clutter.ActorAlign.CENTER });
         this._kartuUtama.add_child(this._info);
-        this._kartuPill = new St.BoxLayout({ style_class: 'memo-kartu memo-kartu-pill', y_expand: true });
+        this._kartuPill = new St.BoxLayout({ style_class: 'memo-kartu memo-kartu-pill' });
         this._kisi = new St.Widget({
             layout_manager: new Clutter.GridLayout({ column_spacing: 8, row_spacing: 8 }),
             y_align: Clutter.ActorAlign.CENTER, x_align: Clutter.ActorAlign.CENTER,
@@ -487,7 +488,7 @@ export class PanelMemo {
         // Panggung: badan Memo utuh (warna, aksesori, noda, telur) dan
         // animasi rawat. Panel terbuka = Memo di island, jadi rawat dimainkan
         // di sini, bukan di desktop.
-        const panggung = new St.DrawingArea({ x_expand: true, y_expand: true, height: 190, reactive: false });
+        const panggung = new St.DrawingArea({ x_expand: true, y_expand: true, height: 130, reactive: false });
         panggung.connect('repaint', () => this._gambarPanggung(panggung));
         panggung.connect('destroy', () => this._hentiPanggung());
         wadahWajah.add_child(panggung);
@@ -508,34 +509,34 @@ export class PanelMemo {
 
         // Kartu kebutuhan: empat bar di kiri, cincin kebahagiaan di kanan.
         const kebutuhan = new St.BoxLayout({ style_class: 'memo-kartu memo-kartu-kebutuhan', x_expand: true });
-        const kolomBatang = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'memo-kolom-batang',
-            y_align: Clutter.ActorAlign.CENTER });
-        kebutuhan.add_child(kolomBatang);
+        const duaKolom = [0, 1].map(() => new St.BoxLayout({ vertical: true, x_expand: true,
+            style_class: 'memo-kolom-batang', y_align: Clutter.ActorAlign.CENTER }));
+        duaKolom.forEach(k => kebutuhan.add_child(k));
         const batang = {};
-        for (const [nama, warna] of BATANG) {
+        for (const [i, [nama, warna]] of BATANG.entries()) {
             const baris = new St.BoxLayout({ style_class: 'memo-baris-batang' });
             const teks = new St.Label({ text: t(nama), style_class: 'memo-label-kecil', y_align: Clutter.ActorAlign.CENTER });
-            const kolom = new St.Bin({ child: teks, width: 62, x_align: Clutter.ActorAlign.START });
+            const kolom = new St.Bin({ child: teks, width: 52, x_align: Clutter.ActorAlign.START });
             baris.add_child(kolom);
-            batang[nama] = new BarRapi({ warna, lebar: 190, tinggi: 8, peka: true, kebalikan: nama === 'energi' });
+            batang[nama] = new BarRapi({ warna, lebar: 90, tinggi: 8, peka: true, kebalikan: nama === 'energi' });
             baris.add_child(batang[nama].actor);
-            kolomBatang.add_child(baris);
+            duaKolom[Math.floor(i / 2)].add_child(baris);
         }
         const kolomCincin = new St.BoxLayout({ vertical: true, style_class: 'memo-kolom-cincin',
             y_align: Clutter.ActorAlign.CENTER, x_align: Clutter.ActorAlign.CENTER });
         this._skor = 0;
-        const cincin = new St.DrawingArea({ width: 92, height: 92, reactive: false,
+        const cincin = new St.DrawingArea({ width: 58, height: 58, reactive: false,
             x_align: Clutter.ActorAlign.CENTER });
         cincin.connect('repaint', () => this._gambarCincin(cincin));
         kolomCincin.add_child(cincin);
         const kebahagiaan = new St.Label({ text: '', style_class: 'memo-label-kecil', x_align: Clutter.ActorAlign.CENTER });
+        kebahagiaan.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
         kolomCincin.add_child(kebahagiaan);
         kebutuhan.add_child(kolomCincin);
         this._cincin = cincin;
 
         // Kartu aksi: "rawat" soal kebutuhan Memo, "kontrol" mengatur Memo/AI.
         const aksi = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kartu-aksi', x_expand: true });
-        aksi.add_child(label('rawat', 'memo-label-kelompok'));
         const rawatAtas = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
         let makanKe = 0;
         rawatAtas.add_child(tombol('makan', 'memo-btn-gelap', () => {
@@ -543,20 +544,17 @@ export class PanelMemo {
             if (this._island.hidup?.beriMakan(jenis))
                 this._mainPanggung('makan', { jenis });
             this.segarkanMemo();
-        }, { ikon: 'emblem-favorite-symbolic' }));
-        const rawatDi = (nama, aksiFn, ikon = null) => tombol(nama, 'memo-btn-gelap', () => {
+        }));
+        const rawatDi = (nama, aksiFn) => tombol(nama, 'memo-btn-gelap', () => {
             if (aksiFn(this._island.hidup))
                 this._mainPanggung(nama);
             this.segarkanMemo();
-        }, { ikon });
-        rawatAtas.add_child(rawatDi('tidur', h => h?.suruhTidur(), 'weather-clear-night-symbolic'));
-        rawatAtas.add_child(rawatDi('mandi', h => h?.mandikan(), 'weather-showers-symbolic'));
+        });
+        rawatAtas.add_child(rawatDi('tidur', h => h?.suruhTidur()));
+        rawatAtas.add_child(rawatDi('mandi', h => h?.mandikan()));
+        rawatAtas.add_child(rawatDi('cebok', h => h?.cebok()));
+        rawatAtas.add_child(rawatDi('obat', h => h?.obati()));
         aksi.add_child(rawatAtas);
-        const rawatBawah = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
-        rawatBawah.add_child(rawatDi('cebok', h => h?.cebok(), 'edit-clear-all-symbolic'));
-        rawatBawah.add_child(rawatDi('obat', h => h?.obati(), 'list-add-symbolic'));
-        aksi.add_child(rawatBawah);
-        aksi.add_child(label('kontrol', 'memo-label-kelompok'));
         const kontrol = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
         kontrol.add_child(tombol('panggil', 'memo-btn-gelap', () => {
             this._island.menu.close();
@@ -582,9 +580,9 @@ export class PanelMemo {
     _gambarCincin(area) {
         const cr = area.get_context();
         try {
-            const l = area.width, h = area.height, r = Math.min(l, h) / 2 - 8, cx = l / 2, cy = h / 2;
+            const l = area.width, h = area.height, r = Math.min(l, h) / 2 - 5, cx = l / 2, cy = h / 2;
             const v = Math.max(0, Math.min(1, this._skor ?? 0));
-            cr.setLineWidth(9);
+            cr.setLineWidth(6);
             cr.setLineCap(1);
             cr.setSourceRGBA(0.133, 0.157, 0.224, 1);
             cr.arc(cx, cy, r, 0, 2 * Math.PI);
@@ -601,7 +599,7 @@ export class PanelMemo {
             }
             cr.setSourceRGBA(0.918, 0.933, 0.973, 1);
             cr.selectFontFace('monospace', 0, 1);
-            cr.setFontSize(18);
+            cr.setFontSize(13);
             const teks = `${Math.round(v * 100)}%`;
             const e = cr.textExtents(teks);
             cr.moveTo(cx - e.width / 2 - e.xBearing, cy - e.height / 2 - e.yBearing);
@@ -743,7 +741,7 @@ export class PanelMemo {
             const state = serahkan({ mode: MODE.RM1, kebutuhan: { energi: k.energi ?? 0.8, bosan: k.bosan ?? 0, penasaran: k.penasaran ?? 0, rindunya: k.rindu ?? 0, lapar: k.lapar ?? 0, kotoran: k.kotor ?? 0, pupDalam: 0 }, sifat: h.sifat ?? { penasaran: 0.7, malas: 0.5, iseng: 0.4, manja: 0.6 }, umurTahp: 12 });
             const langkah = langkahRumah(state, persepsi);
             m.aktivitas.text = t(deskripsiAktivitas(langkah.aktivitas));
-            const skor = skorKebutuhan({ energi: k.energi ?? 0, bosan: k.bosan ?? 0, penasaran: k.penasaran ?? 0, rindunya: k.rindu ?? 0 });
+            const skor = skorKebutuhan({ lapar: k.lapar ?? 0, kotor: k.kotor ?? 0, energi: k.energi ?? 0, bosan: k.bosan ?? 0 });
             m.kebahagiaan.text = t('kebahagiaan');
             this._skor = skor;
             this._cincin?.queue_repaint();
@@ -867,6 +865,7 @@ export class PanelMemo {
         this._isiKartuUtama(store);
         this._isiPill(store);
         const u = this._utama(store);
+        this._kartuUtama.visible = u.jenis !== 'kosong' || !store.hidup;
         if (u.jenis === 'izin' || u.jenis === 'selesai')
             this._kartuPill.visible = false;
     }
@@ -970,7 +969,7 @@ export class PanelMemo {
         }
         if (u.jenis === 'layanan') {
             const p = u.pill;
-            this._info.add_child(this._judul(WARNA[p.id] ?? WARNA.lainnya, p.judul, p.aktif ? 'tersambung' : 'belum aktif'));
+            this._info.add_child(this._judul(WARNA[p.id] ?? p.warna ?? WARNA.lainnya, p.judul, p.aktif ? 'tersambung' : 'belum aktif'));
             this._info.add_child(labelBungkus(p.sub, 'memo-langkah'));
             for (const k of (p.kabar ?? []).slice(0, 3)) {
                 const sah = typeof k.url === 'string' && /^https?:\/\//.test(k.url);
@@ -1047,13 +1046,13 @@ export class PanelMemo {
         // Layanan yang tidak jalan (mis. GitHub/Vercel/Notion belum
         // tersambung) tidak ditampilkan.
         for (const p of store.pills.filter(x => x.aktif)) {
-            daftar.push(this._pill(p.id, p.judul, WARNA[p.id] ?? WARNA.lainnya, p.aktif ? null : '#6e7681', () => {
+            daftar.push(this._pill(p.id, p.judul, WARNA[p.id] ?? p.warna ?? WARNA.lainnya, p.aktif ? null : '#6e7681', () => {
                 this._pilihan = this._pilihan?.id === p.id ? null : { jenis: 'layanan', id: p.id };
                 this.segarkan();
             }, this._pilihan?.id === p.id));
         }
         daftar.slice(0, 8).forEach((b, i) => grid.attach(b, i % 2, Math.floor(i / 2), 1, 1));
-        this._kartuPill.visible = daftar.length > 0;
+        this._kartuPill.visible = daftar.length > 1;
     }
 
     // Untuk uji: teks yang sedang tampil.
@@ -1230,13 +1229,32 @@ export class PanelMemo {
     }
 
     _bangunKontrol(kartu) {
+        // Judul kelompok dengan garis tipis di kanan, supaya bagian terpisah jelas.
+        const kepalaBagian = teks => {
+            const baris = new St.BoxLayout({ style_class: 'memo-kepala-bagian', x_expand: true });
+            const judul = label(teks, 'memo-label-kelompok');
+            judul.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+            baris.add_child(judul);
+            baris.add_child(new St.Widget({ style_class: 'memo-garis', x_expand: true, y_align: Clutter.ActorAlign.CENTER }));
+            kartu.add_child(baris);
+        };
+        // Tombol selebar sisa baris, isinya di tengah.
+        const lebar = (b, tambahan = '') => {
+            b.x_expand = true;
+            b.child.x_align = Clutter.ActorAlign.CENTER;
+            if (tambahan)
+                b.add_style_class_name(tambahan);
+            return b;
+        };
         const kon = this._kon = { ubin: {}, wifi: '', bt: '', pp: '', kbd: 0, sibuk: false, terakhirGeser: 0,
-            setel: false, vol: null, ter: null, mute: false, bl: null, ikonVol: null, tungguVol: 0, tungguTer: 0 };
-        kartu.add_child(label('PENGATURAN CEPAT', 'memo-label-kelompok'));
+            setel: false, vol: null, ter: null, mute: false, bl: null, ikonVol: null, tungguVol: 0, tungguTer: 0,
+            persenVol: null, persenTer: null };
+        kepalaBagian('PENGATURAN CEPAT');
 
         // Aksi cepat.
-        const aksi = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
-        aksi.add_child(tombol('tangkap layar', 'memo-btn-gelap', () => {
+        const aksi = new St.BoxLayout({ style_class: 'memo-baris-tombol', x_expand: true });
+        aksi.layout_manager.homogeneous = true;
+        aksi.add_child(lebar(tombol('tangkap layar', 'memo-btn-gelap', () => {
             this._island.menu.close();
             GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
                 try {
@@ -1246,16 +1264,16 @@ export class PanelMemo {
                 }
                 return GLib.SOURCE_REMOVE;
             });
-        }, { ikon: 'camera-photo-symbolic' }));
-        aksi.add_child(tombol('pengaturan', 'memo-btn-gelap', () => {
+        }, { ikon: 'camera-photo-symbolic' })));
+        aksi.add_child(lebar(tombol('pengaturan', 'memo-btn-gelap', () => {
             this._island.menu.close();
             this._jalankan('gnome-control-center');
-        }, { ikon: 'preferences-system-symbolic' }));
-        aksi.add_child(tombol('kunci', 'memo-btn-gelap', () => {
+        }, { ikon: 'preferences-system-symbolic' })));
+        aksi.add_child(lebar(tombol('kunci', 'memo-btn-gelap', () => {
             this._island.menu.close();
             Gio.DBus.session.call('org.gnome.ScreenSaver', '/org/gnome/ScreenSaver', 'org.gnome.ScreenSaver',
                 'Lock', null, null, Gio.DBusCallFlags.NONE, -1, null, null);
-        }, { ikon: 'system-lock-screen-symbolic' }));
+        }, { ikon: 'system-lock-screen-symbolic' })));
         kartu.add_child(aksi);
 
         // Slider volume dan kecerahan.
@@ -1269,10 +1287,15 @@ export class PanelMemo {
             slider.add_style_class_name('memo-slider');
             slider.x_expand = true;
             slider.y_align = Clutter.ActorAlign.CENTER;
+            const persen = new St.Label({ text: '', style_class: 'memo-slider-persen', y_align: Clutter.ActorAlign.CENTER });
+            slider.connect('notify::value', () => {
+                persen.text = `${Math.round(slider.value * 100)}%`;
+            });
             baris.add_child(b);
             baris.add_child(slider);
+            baris.add_child(persen);
             kartu.add_child(baris);
-            return { slider, ikon };
+            return { slider, ikon, persen };
         };
         const v = barisSlider('audio-volume-high-symbolic', () => this._jalankan('wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle', () => this._segarkanKontrol(true)));
         kon.vol = v.slider;
@@ -1309,8 +1332,11 @@ export class PanelMemo {
 
         // Ubin sakelar, dua kolom.
         const ubin = (id, judul, ikon, klik) => {
-            const isi = new St.BoxLayout({ style_class: 'memo-ubin-isi', y_align: Clutter.ActorAlign.CENTER });
-            isi.add_child(new St.Icon({ icon_name: ikon, icon_size: 18, y_align: Clutter.ActorAlign.CENTER }));
+            const isi = new St.BoxLayout({ style_class: 'memo-ubin-isi', y_align: Clutter.ActorAlign.CENTER,
+                x_align: Clutter.ActorAlign.START });
+            const lencana = new St.Bin({ style_class: 'memo-ubin-lencana', y_align: Clutter.ActorAlign.CENTER,
+                child: new St.Icon({ icon_name: ikon, icon_size: 16 }) });
+            isi.add_child(lencana);
             const kolom = new St.BoxLayout({ vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER });
             kolom.add_child(new St.Label({ text: t(judul), style_class: 'memo-ubin-judul' }));
             const sub = new St.Label({ text: '', style_class: 'memo-ubin-sub' });
@@ -1361,24 +1387,27 @@ export class PanelMemo {
         this._kon.settings = { warna, tampil, notif };
 
         // Restart layanan: dua baris, supaya muat di kartu.
-        kartu.add_child(label('RESTART', 'memo-label-kelompok'));
-        const rs = (nama, skrip) => tombol(nama, 'memo-btn-gelap', () => this._jalankan(skrip, segar), { ikon: 'view-refresh-symbolic' });
-        const rs1 = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        kepalaBagian('RESTART');
+        const rs = (nama, skrip) => lebar(tombol(nama, 'memo-btn-gelap', () => this._jalankan(skrip, segar), { ikon: 'view-refresh-symbolic' }));
+        const rs1 = new St.BoxLayout({ style_class: 'memo-baris-tombol', x_expand: true });
+        rs1.layout_manager.homogeneous = true;
         rs1.add_child(rs('wifi', 'nmcli radio wifi off; sleep 2; nmcli radio wifi on'));
         rs1.add_child(rs('bluetooth', 'rfkill block bluetooth; sleep 1; rfkill unblock bluetooth; sleep 2; bluetoothctl power on'));
         kartu.add_child(rs1);
-        const rs2 = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        const rs2 = new St.BoxLayout({ style_class: 'memo-baris-tombol', x_expand: true });
+        rs2.layout_manager.homogeneous = true;
         rs2.add_child(rs('jaringan', 'nmcli networking off; sleep 2; nmcli networking on'));
         rs2.add_child(rs('audio', 'systemctl --user restart wireplumber pipewire pipewire-pulse'));
         kartu.add_child(rs2);
 
         // Daya sistem: dialog konfirmasi GNOME yang muncul, bukan langsung dijalankan.
-        kartu.add_child(label('DAYA', 'memo-label-kelompok'));
-        const daya = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
+        kepalaBagian('DAYA');
+        const daya = new St.BoxLayout({ style_class: 'memo-baris-tombol', x_expand: true });
+        daya.layout_manager.homogeneous = true;
         for (const [nama, ikon, jenis] of [['suspend', 'weather-clear-night-symbolic', 'suspend'],
             ['restart', 'system-reboot-symbolic', 'restart'], ['matikan', 'system-shutdown-symbolic', 'matikan'],
             ['keluar', 'system-log-out-symbolic', 'keluar']])
-            daya.add_child(tombol(nama, 'memo-btn-gelap', () => this._aksiDaya(jenis), { ikon }));
+            daya.add_child(lebar(tombol(nama, 'memo-btn-gelap', () => this._aksiDaya(jenis), { ikon }), jenis === 'matikan' ? 'memo-btn-bahaya' : ''));
         kartu.add_child(daya);
     }
 

@@ -12,8 +12,8 @@ Ketik di tab Chat island (atau ucapkan lewat Super+Shift+M):
 | `buka terminal di folder memo` | terminal baru di folder itu |
 
 Nama folder dicari di home, `~/Projects`, Dokumen, Desktop, dan Unduhan (huruf
-besar dan tanda hubung tidak dipersoalkan: `lebihteratur api` →
-`~/Projects/lebihteratur-api`). Folder umum mengikuti `~/.config/user-dirs.dirs`.
+besar dan tanda hubung tidak dipersoalkan: `toko api` →
+`~/Projects/toko-api`). Folder umum mengikuti `~/.config/user-dirs.dirs`.
 
 ## Dua jalur, dua aturan
 

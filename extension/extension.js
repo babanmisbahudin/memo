@@ -10,7 +10,7 @@ import Gvc from 'gi://Gvc';
 
 import { RobotFace } from './robotFace.js';
 import { RobotService } from './robotService.js';
-import { AgenStore, tickerSesi } from './agenStore.js';
+import { AgenStore, kalimatIsland, namaAgen, tickerSesi } from './agenStore.js';
 import { MemoShortcuts } from './shortcut.js';
 import { MemoHidup } from './hidup/memoHidup.js';
 import { StudioMemo } from './studioDialog.js';
@@ -372,9 +372,9 @@ class Island {
 
         // Island: izin menempel sampai dijawab; aktivitas agen jadi ticker.
         this._izinTampil = izin
-            ? { iconName: 'dialog-password-symbolic', text: `${izin.agen}: izin? ${izin.aksi}` }
+            ? { iconName: 'dialog-password-symbolic', text: `${namaAgen(izin.agen)} minta izin · klik untuk jawab` }
             : null;
-        this._aktivitas = aktif ? tickerSesi(aktif) : null;
+        this._aktivitas = aktif ? kalimatIsland(aktif) : null;
         this._renderEvent();
         this._segarkanMini(store);
         this._update();
@@ -512,11 +512,11 @@ class Island {
         return this._tidur;
     }
 
-    // Notifikasi (termasuk kabar LebihTeratur): dicatat di riwayat dan
+    // Notifikasi (termasuk kabar plugin): dicatat di riwayat dan
     // memanggil Memo pulang.
     kabarDatang(aplikasi = '', judul = '') {
         this._kabarTerakhir = Date.now();
-        this.catat({ jenis: /lebihteratur/i.test(aplikasi) ? 'kabar' : 'notifikasi',
+        this.catat({ jenis: aplikasi.endsWith(' · Memo') ? 'kabar' : 'notifikasi',
             judul: aplikasi || 'Notifikasi', isi: judul });
         this._hidup?.pulang();
     }
@@ -764,9 +764,9 @@ class Island {
             this._tidurkan();
     }
 
-    // Kabar dari LebihTeratur ikut menggerakkan Memo: pembayaran = lompat.
+    // Kabar dari plugin ikut menggerakkan Memo: pembayaran = lompat.
     reaksiNotifikasi(aplikasi, judul) {
-        if (!/lebihteratur/i.test(aplikasi ?? ''))
+        if (!(aplikasi ?? '').endsWith(' · Memo'))
             return;
         if (/bayar|pembayaran|payment|lunas/i.test(judul ?? ''))
             this.gerak('dansa', { partikel: 'koin', jumlah: 4 });
@@ -876,9 +876,9 @@ class Island {
             return this._normal;
         if (this._eventActive || this._izinTampil)
             return this._event;
-        if (!this._covered || this._pointerNear)
-            return this._aktivitas ? this._event : this._normal;
-        return this._dot;
+        // Ukuran diam tetap: mata, jam, dan ikon sistem selalu terlihat, tidak
+        // lagi menyusut jadi mata saja setiap ada jendela yang dipakai.
+        return this._aktivitas ? this._event : this._normal;
     }
 
     _update() {

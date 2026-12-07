@@ -53,7 +53,7 @@ bawaan), ikon sistem (klik = Pengaturan Cepat) & sakelar suara di kanan.
 **Riwayat**
 - Semua yang lewat hari ini, terbaru di atas, bisa digulir; saringan Semua /
   Agen / Kabar / Notifikasi.
-- Dicatat: notifikasi (LebihTeratur = kabar), agen selesai/galat, izin baru &
+- Dicatat: notifikasi (dari plugin = kabar), agen selesai/galat, izin baru &
   jawabannya. Volume/baterai/Wi-Fi tidak dicatat.
 - Baris agen bisa membuka folder proyeknya; kabar ber-URL membuka tautannya.
 - Disimpan di `~/.cache/memo/riwayat.json` (maks 200, hanya hari ini yang

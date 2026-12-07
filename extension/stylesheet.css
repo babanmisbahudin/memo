@@ -1725,3 +1725,89 @@
 .memo-ubin:checked .memo-ubin-sub {
     color: rgba(6, 19, 13, 0.72);
 }
+
+/* --- Tahap 10: poles tab sistem (rapi) --- */
+/* GNOME 50 membaca -barlevel-*, bukan -slider-*: itu sebab isian slider ungu. */
+.memo-slider,
+.memo-kartu-sistem .slider {
+    -barlevel-height: 6px;
+    -barlevel-background-color: #222839;
+    -barlevel-active-background-color: #3fd68a;
+    -barlevel-overdrive-color: #ff6b6b;
+    -slider-handle-radius: 9px;
+    color: #eaeef8;
+}
+
+.memo-kartu-sistem {
+    spacing: 8px;
+    padding: 16px;
+}
+
+.memo-kepala-bagian {
+    spacing: 10px;
+    padding-top: 6px;
+}
+
+.memo-kepala-bagian .memo-label-kelompok {
+    padding: 0 0 0 2px;
+}
+
+.memo-garis {
+    height: 1px;
+    background-color: rgba(138, 148, 171, 0.16);
+}
+
+.memo-slider-persen {
+    font-size: 12px;
+    font-weight: 700;
+    color: #8a94ab;
+    min-width: 36px;
+    text-align: right;
+}
+
+/* Ubin: isi rata kiri, ikon di lencana bulat. */
+.memo-ubin {
+    padding: 8px 12px 8px 10px;
+}
+
+.memo-ubin-lencana {
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background-color: rgba(234, 238, 248, 0.07);
+    color: #aab3c8;
+}
+
+.memo-ubin:hover .memo-ubin-lencana,
+.memo-ubin:focus .memo-ubin-lencana {
+    background-color: rgba(234, 238, 248, 0.12);
+}
+
+.memo-ubin:checked .memo-ubin-lencana {
+    background-color: rgba(6, 19, 13, 0.16);
+    color: #06130d;
+}
+
+.memo-ubin-judul {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* Tombol matikan: merah lembut saat disorot. */
+.memo-btn-bahaya {
+    color: #ff8a8a;
+}
+
+.memo-btn-bahaya:hover,
+.memo-btn-bahaya:focus {
+    background-color: rgba(255, 107, 107, 0.16);
+    border-color: #ff6b6b;
+    color: #ffb4b4;
+}
+
+/* Beranda ringkas: kartu setinggi isinya. */
+.memo-kolom-kanan .memo-kartu {
+    min-height: 0;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}

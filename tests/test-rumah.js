@@ -26,9 +26,9 @@ const cek = (label, syarat) => {
 const K = { energi: 0.5, bosan: 0.2, penasaran: 0.5, rindunya: 0.3, lapar: 0, kotoran: 0, pupDalam: 0 };
 const S = { sifat: { penasaran: 0.7, malas: 0.5, iseng: 0.4, manja: 0.6 }, umurTahp: 12 };
 
-cek('skorKebutuhan: seluruhnya penuh', skorKebutuhan({ energi: 1, bosan: 1, penasaran: 1, rindunya: 1 }) === 1);
-cek('skorKebutuhan: seluruhnya kosong', skorKebutuhan({ energi: 0, bosan: 0, penasaran: 0, rindunya: 0 }) === 0);
-cek('skorKebutuhan: setengah', skorKebutuhan({ energi: 0.5, bosan: 0, penasaran: 0.5, rindunya: 0 }) === 0.25);
+cek('skorKebutuhan: semua terpenuhi = 1', skorKebutuhan({ lapar: 0, kotor: 0, energi: 1, bosan: 0 }) === 1);
+cek('skorKebutuhan: semua terbengkalai = 0', skorKebutuhan({ lapar: 1, kotor: 1, energi: 0, bosan: 1 }) === 0);
+cek('skorKebutuhan: lapar menurunkan skor', skorKebutuhan({ lapar: 1, kotor: 0, energi: 1, bosan: 0 }) === 0.75);
 
 // stateRM1 = mode RM1 (tidur sendiri aktif), stateRM3 = RM3 (pulang)
 const stateRM1 = { mode: MODE.RM1, kebutuhan: { ...K }, sifat: S.sifat, umurTahp: 12 };

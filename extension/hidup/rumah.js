@@ -55,10 +55,10 @@ export const AKTIVITAS = {
 const LAMA = 1000 * 60 * 60;   // 1 jam
 const MALAM = 1000 * 60 * 60;  // (sama) — jam dipaksakan handle
 
-// Skor kebutuhan harian (0..1), rata-rata dari empat kebutuhan.
+// Skor kebahagiaan (0..1) dari empat bar yang tampil. Hanya energi yang
+// makin tinggi makin baik; lapar, kotor, dan bosan kebalikannya.
 export function skorKebutuhan(k) {
-    const n = k.energi + k.bosan + k.penasaran + k.rindunya;
-    return n / 4;
+    return ((1 - k.lapar) + (1 - k.kotor) + k.energi + (1 - k.bosan)) / 4;
 }
 
 // "Tidur sendiri / observasional" — aktif tanpa perintah pengguna.

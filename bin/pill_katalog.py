@@ -32,7 +32,6 @@ KATALOG = [
     # Layanan (tiap satu dapat Mochi berwarna sendiri ala Coucou)
     {"id": "github", "nama": "GitHub", "warna": "#24292F", "kategori": "layanan"},
     {"id": "vercel", "nama": "Vercel", "warna": "#000000", "kategori": "layanan"},
-    {"id": "lebihteratur", "nama": "LebihTeratur", "warna": "#19266E", "kategori": "layanan"},
     {"id": "n8n", "nama": "n8n", "warna": "#EA4B71", "kategori": "layanan"},
     {"id": "notion", "nama": "Notion", "warna": "#111111", "kategori": "layanan"},
     {"id": "resend", "nama": "Resend", "warna": "#000000", "kategori": "layanan"},

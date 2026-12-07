@@ -1,7 +1,7 @@
 // Jalankan: gjs -m extension/tests/test-pikiran.js
 import { bolehDi, petaDari } from '../hidup/dunia.js';
 import {
-    KEBUTUHAN_BAWAAN, KEGIATAN, SIFAT_BAWAAN, dariJson, keJson, keadaanBaru, majukan, pikir,
+    KEBUTUHAN_BAWAAN, KEGIATAN, SIFAT_BAWAAN, dariJson, diIsland, keJson, keadaanBaru, majukan, pikir,
 } from '../hidup/pikiran.js';
 
 let gagal = 0;
@@ -175,6 +175,26 @@ function simulasiTubuh(tubuh) {
     const MAKS = { ...VS, x: 0, y: 32, lebar: 1600, tinggi: 868, maksimal: true };
     const penuh = simulasi({ sifat: { iseng: 1, aktif: 1 }, detik: 1800, jendela: () => [MAKS], benih: 3 });
     cek('jendela aktif memenuhi layar -> tidak pernah main', !penuh.catat.niat.some(n => n.kegiatan === 'main'));
+}
+
+// Di island: kebutuhan tetap berjalan walau Memo tidak berpikir.
+{
+    const jalan = (k, detik) => {
+        for (let i = 0; i < detik; i++)
+            k = diIsland(k, { dtMs: 1000, jam: 10 });
+        return k;
+    };
+    const awal = { ...keadaanBaru({ kebutuhan: { energi: 0.8, bosan: 0.2 } }), kegiatan: 'jelajah' };
+    const a = jalan(awal, 60);
+    cek('di island: energi turun', a.kebutuhan.energi < 0.8);
+    cek('di island: bosan naik (istirahat, bukan jalan-jalan)', a.kebutuhan.bosan > 0.2 && a.kegiatan === 'melamun');
+    const suruh = { ...keadaanBaru({ kebutuhan: { energi: 0.5 } }), kegiatan: 'tidur', sisaMs: 65000 };
+    const b = jalan(suruh, 60);
+    cek('di island: disuruh tidur -> energi naik', b.kebutuhan.energi > 0.55 && b.kegiatan === 'tidur');
+    cek('di island: bangun sesudah waktunya habis', jalan(suruh, 70).kegiatan === 'melamun');
+    const lelah = jalan(keadaanBaru({ kebutuhan: { energi: 0.1 } }), 5);
+    cek('di island: kehabisan energi -> tidur sendiri', lelah.kegiatan === 'tidur' && lelah.kebutuhan.energi > 0.1);
+    cek('di island: tidur sendiri sampai segar', jalan(lelah, 900).kegiatan === 'melamun');
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal`);

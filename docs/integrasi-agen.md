@@ -16,9 +16,8 @@ Diperbarui 2026-10-12. Animasi wajah dikelola terpisah dari integrasi:
   ditampilkan, ditulis setelah dikonfirmasi.
 - Chat multi-penyedia, katalog pill tunggal, suara kustom,
   companion desktop, rekap mingguan, mode demo, tanpa telemetri.
-- **Integrasi layanan** — untuk Memo, pengganti Stripe adalah **LebihTeratur**:
-  semua kabar admin (vendor daftar, chat vendor, pembayaran Midtrans/manual,
-  alert penting) masuk ke laptop.
+- **Integrasi layanan** — pengganti Stripe adalah **plugin**: tiap orang
+  menyambungkan sumber kabarnya sendiri (lihat [Plugin](#plugin)).
 
 ## Yang tidak ditiru
 
@@ -37,8 +36,8 @@ bin/memo-agen.py  (registri sesi + koneksi izin yang menunggu)
         |-- jawaban lewat soket --> memo-hook.py --> hookSpecificOutput ke Claude Code
         '-- gdbus SetExpression --> wajah Memo (bingung/berpikir/senang/error)
 
-API LebihTeratur  GET /api/kabar-admin  (token KABAR_ADMIN_TOKEN)
-        ^ tiap 30 detik
+Plugin (~/.config/memo/plugin/*.py)
+        ^ sesuai INTERVAL tiap plugin
 bin/memo-integrasi.py --> notify-send (island ikut menampilkan) + bunyi
                       --> /dev/shm/memo-pills.json --> menu: pill + 5 kabar terakhir
 ```
@@ -57,9 +56,9 @@ bisa memberi keduanya.
 | `bin/memo-hook.py` | relay yang dipanggil agen; hanya `PermissionRequest` yang menunggu (maks 110 dtk) |
 | `bin/memo-agen.py` | daemon soket; `--demo` mengisi island dengan contoh 60 detik |
 | `bin/memo-pasang.py` | pasang/lepas hook Claude Code, plugin OpenCode, service systemd |
-| `bin/lebihteratur_pola.py` | murni: parse feed kabar, bunyi, pill |
-| `bin/integrasi.py` | pill GitHub/git, LebihTeratur, Vercel, Notion (HTTPS stdlib) |
-| `bin/memo-integrasi.py` | daemon pill + notifikasi kabar LebihTeratur |
+| `bin/plugin_pola.py` | pemuat plugin + notifikasi kabar |
+| `bin/integrasi.py` | pill GitHub/git, Vercel, Notion (HTTPS stdlib) |
+| `bin/memo-integrasi.py` | daemon pill + penjalan plugin |
 | `extension/agenStore.js` | baca JSON tiap detik, tulis keputusan |
 | `extension/extension.js` | island (ticker, izin menempel, avatar mini), gerak, tidur |
 | `extension/panel.js` | panel Memo: tab Beranda/Chat/+/Pengaturan, kartu izin/selesai/sesi/layanan, kisi pill |
@@ -85,7 +84,7 @@ dengan island — tanpa panah, tanpa celah:
   agen, tiga langkah terakhir, +N −M), atau kartu izin selebar penuh
   (perintah persis, Tolak / **Izinkan** / Selalu, cahaya jingga), atau kartu
   selesai (ringkasan, OK, cahaya hijau), atau detail layanan (kabar
-  LebihTeratur yang bisa diklik). Di kanan kisi pill berwarna dengan avatar
+  plugin yang bisa diklik). Di kanan kisi pill berwarna dengan avatar
   piksel; klik pill untuk melihatnya di kartu utama.
 - **Chat:** riwayat percakapan terakhir, kolom ketik, mikrofon, kirim.
   Mengetik saat panel terbuka langsung pindah ke tab ini.
@@ -118,8 +117,8 @@ bebannya nol.
 | Izinkan, Selalu / Tolak | angguk / geleng | ✓ / ✕ |
 | Agen selesai | lompat lalu putar | ✦ ×5 |
 | Agen galat | geleng | ✕ |
-| Pembayaran LebihTeratur | dansa | koin ×4 |
-| Chat LebihTeratur / kabar lain | kaget / sapa | ✉ / ✦ |
+| Pembayaran (kabar plugin) | dansa | koin ×4 |
+| Chat / kabar plugin lain | kaget / sapa | ✉ / ✦ |
 | Klik / tiga klik cepat | tepuk / pusing | ✦ |
 | Charger dicolok / dicabut, baterai lemah | lompat / kedip, getar | ! |
 | Diam lama | lirik, kedip, angguk acak (25–50 dtk) | |
@@ -138,20 +137,16 @@ bin/memo-pasang.py status
 Lepas dengan `--lepas`. Perubahan extension baru termuat setelah logout/login
 (Wayland tidak bisa memuat ulang extension).
 
-### Kabar LebihTeratur
+### Plugin
 
-1. Merge branch `feat/kabar-admin-memo` di repo lebihteratur (endpoint
-   `/api/kabar-admin` + pencatat di `socketEmitter`/`externalNotify`).
-2. `bin/memo-integrasi.py --buat-token` — token tersimpan di
-   `~/.config/memo/integrasi.json` (0600) dan dicetak sekali.
-3. Pasang nilai yang sama di Render → lebihteratur-api → Environment sebagai
-   `KABAR_ADMIN_TOKEN`. Tanpa variabel itu server tidak mencatat apa pun dan
-   endpoint-nya 404.
-4. `bin/memo-integrasi.py --status` untuk cek, `--uji-notif` untuk melihat
-   bentuk notifikasinya.
+Sumber kabar pribadi tidak disimpan di repo. Taruh satu berkas Python per
+sumber di `~/.config/memo/plugin/`; bentuknya dijelaskan di
+`bin/plugin_pola.py`. Plugin berjalan dengan hak penuh akunmu, jadi pasang
+hanya yang kamu percaya. Sesudah menambah plugin:
+`systemctl --user restart memo-integrasi`.
 
-Pemasangan pertama hanya menandai titik awal (5 kabar terakhir masuk riwayat
-tanpa bunyi), jadi tidak ada banjir notifikasi lama.
+Alamat pribadi untuk perintah "buka ..." ada di `~/.config/memo/situs.json`:
+`{"toko": ["https://contoh.test/admin", "Toko"]}`.
 
 ## Uji
 

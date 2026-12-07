@@ -20,7 +20,7 @@ export const JAM_MS = 3600 * 1000;
 export const HARI_MS = 24 * JAM_MS;
 
 // [tahap, lama dalam hari kalender]
-export const TAHAP = [['bayi', 2], ['balita', 6], ['anak', 20], ['remaja', 25], ['dewasa', 60], ['tua', 40]];
+export const TAHAP = [['bayi', 1], ['balita', 2], ['anak', 4], ['remaja', 5], ['dewasa', 12], ['tua', 6]];
 export const LAMA_HIDUP_HARI = TAHAP.reduce((n, [, h]) => n + h, 0);
 const UKURAN = { telur: 0.5, bayi: 0.6, balita: 0.7, anak: 0.85 };
 const KECIL = new Set(['bayi', 'balita']);

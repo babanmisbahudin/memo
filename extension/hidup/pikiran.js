@@ -77,6 +77,20 @@ export function majukan(keadaan, { dtMs, jam, temuanBaru = 0, dekatKursor = fals
     return { ...keadaan, kebutuhan: k, jenuh };
 }
 
+// Satu langkah selagi Memo di island: tidak berpikir/bergerak, tetapi
+// kebutuhan tetap berjalan. Tidur (disuruh atau kelelahan) memulihkan energi.
+export function diIsland(keadaan, { dtMs, jam }) {
+    let { kegiatan, sisaMs } = keadaan;
+    sisaMs -= dtMs;
+    if (kegiatan !== 'tidur')
+        kegiatan = 'melamun';
+    if (kegiatan === 'melamun' && keadaan.kebutuhan.energi <= 0.15)
+        kegiatan = 'tidur';
+    else if (kegiatan === 'tidur' && sisaMs <= 0 && (keadaan.sisaMs > 0 || keadaan.kebutuhan.energi >= 0.95))
+        kegiatan = 'melamun';
+    return majukan({ ...keadaan, kegiatan, sisaMs: Math.max(0, sisaMs) }, { dtMs, jam });
+}
+
 // Simpan / muat (~/.config/memo/hidup.json). Saat dimuat, kebutuhan
 // dimajukan sesuai waktu yang lewat seolah Memo tidur selama laptop mati.
 export function keJson(keadaan, sekarangMs) {

@@ -202,7 +202,7 @@ tidak disimpan ke berkas dan tidak dikirim ke mana pun.
 - **Keluar** bila: jalan-jalan aktif, tidak ada izin/kabar menunggu, panel
   tertutup, dan sepi ±20 dtk. Memo melompat keluar dari island lalu mendarat di
   lantai terdekat. Island menampilkan "· ·" (Memo sedang keluar).
-- **Pulang** bila: izin agen baru (`_segarkanAgen`), kabar LebihTeratur atau
+- **Pulang** bila: izin agen baru (`_segarkanAgen`), kabar plugin atau
   notifikasi (`trigger`), panel dibuka (Super+M atau klik dua kali), atau
   tombol "Pulang". Busur lompat ke island; hanya di sini Memo boleh melintasi
   zona larangan sebentar. Masuk island → kartu tampil seperti sekarang.

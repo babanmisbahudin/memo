@@ -2471,7 +2471,7 @@ const SEPI_SEBELUM_KELUAR_MS = 20000;
         return this._tidur;
     }
 
-    // Notifikasi (termasuk kabar LebihTeratur) memanggil Memo pulang.
+    // Notifikasi (termasuk kabar plugin) memanggil Memo pulang.
     kabarDatang() {
         this._kabarTerakhir = Date.now();
         this._hidup?.pulang();
@@ -2839,7 +2839,7 @@ menyalakan). Memo keluar dari island sesudah ±20 detik tanpa izin/kabar baru.
 | Slider sifat | cuek↔penasaran, malas↔aktif, kalem↔iseng, pemalu↔manja |
 
 Memo pulang sendiri saat ada izin agen, notifikasi (termasuk kabar
-LebihTeratur), atau panel dibuka, lalu keluar lagi saat sepi. Ia tidak masuk
+plugin), atau panel dibuka, lalu keluar lagi saat sepi. Ia tidak masuk
 ke isi jendela yang sedang kamu pakai, menjauh dari kursor, menempel di tepi
 layar saat jendela aktif dimaksimalkan, dan menghilang saat ada aplikasi
 layar penuh, Activities, atau layar terkunci.

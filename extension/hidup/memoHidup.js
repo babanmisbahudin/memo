@@ -27,7 +27,7 @@ import { KOTORAN_L, KOTORAN_T, MAKANAN_L, MAKANAN_T, TELUR_L, TELUR_T, gambarKot
     gambarBadan, gambarPiksel, gambarRupa, gambarTelur } from './gambarMemo.js';
 import { warnaMataDipakai } from './studio.js';
 import { angkat, badanBaru, langkah, langkahJalan, lempar, mulaiLompat, ngintip, rute, titikDi } from './fisika.js';
-import { dariJson, keJson, pikir } from './pikiran.js';
+import { dariJson, diIsland, keJson, pikir } from './pikiran.js';
 import {
     WARNA_BADAN, beriMakan, bersihkan, cebok, dariJson as hayatDariJson, hayatBaru, keJson as hayatKeJson, majukanHayat,
     mandikan, obati, tahapPada, telurBaru, tetaskan, ubahIdentitas,
@@ -37,6 +37,7 @@ export const UKURAN = { lebar: 120, tinggi: 72 };
 const SKALA_WAJAH = 2.6;
 const MS_LANGKAH = Math.round(1000 / FPS_PIKSEL);
 const SIMPAN_TIAP_S = 300;
+const LAMA_MAKAM_MS = 2 * 60 * 1000;
 const KLIK_GANDA_MS = 400;
 const AMBANG_SERET = 6;
 const BERKAS = () => `${GLib.get_user_config_dir()}/memo/hidup.json`;
@@ -621,7 +622,7 @@ export class MemoHidup {
         if (!this._aktif)
             return;
         this._majukanHayat(dt);
-        if (this._detik % 60 === 0 && this._makamData && this._makamData.sampaiMs <= Date.now()) {
+        if (this._makamData && this._makamData.sampaiMs <= Date.now()) {
             this._makamData = null;
             this._buatMakam();
             this.simpan();
@@ -638,6 +639,10 @@ export class MemoHidup {
             });
         }
         if (!this._diLuar) {
+            if (this._hayat.lahirMs !== null && !this._hayat.mati)
+                this._pikiran = diIsland(this._pikiran, { dtMs: dt, jam: new Date().getHours() });
+            if (this._detik % SIMPAN_TIAP_S === 0)
+                this.simpan();
             if (this._island.bolehKeluar())
                 this._keluar();
             return;
@@ -1056,13 +1061,13 @@ export class MemoHidup {
         }
     }
 
-    // --- Makam: kenangan di lantai selama 3 hari -------------------------
+    // --- Makam: kenangan di lantai selama 2 menit ------------------------
 
     _pasangMakam(x, y) {
         const h = this._hayat;
         const terakhir = h.album.at(-1) ?? {};
         this._makamData = { x: Math.round(x), y: Math.round(y), nama: h.nama, umur: terakhir.umurHari ?? 0,
-            sebab: terakhir.sebab ?? h.sebab, sampaiMs: Date.now() + 3 * 86400000 };
+            sebab: terakhir.sebab ?? h.sebab, sampaiMs: Date.now() + LAMA_MAKAM_MS };
         this._buatMakam();
     }
 

@@ -4,7 +4,7 @@ Coucou memberi tiap layanan (GitHub, Vercel, Stripe, ...) pill berwarna
 sendiri. Di Memo, modul ini menyediakan:
   - bentuk pill layanan yang seragam,
   - pengumpul GitHub/git lokal yang hanya memakai CLI yang sudah ada,
-  - pengumpul LebihTeratur/Vercel/Notion via HTTPS stdlib (tanpa
+  - pengumpul Vercel/Notion via HTTPS stdlib (tanpa
     dependensi baru), semuanya opsional dan gagal diam-diam.
 
 Kunci dibaca berlapis: environ MEMO_<LAYANAN>_KEY dulu, lalu
@@ -16,17 +16,11 @@ telemetri, aplikasi hanya bicara ke layanan yang dipasang pengguna.
 import json
 import os
 import subprocess
-import urllib.error
-import urllib.parse
 import urllib.request
-
-import lebihteratur_pola
 
 BERKAS_PILLS = "/dev/shm/memo-pills.json"
 
-LAYANAN_BERKUNCI = ("lebihteratur", "vercel", "notion")
-# Bukan rahasia, tapi disimpan di tempat yang sama.
-KUNCI_TAMBAHAN = ("lebihteratur_url",)
+LAYANAN_BERKUNCI = ("vercel", "notion")
 
 PETUNJUK = "memo-integrasi.py --simpan {layanan} <kunci>"
 
@@ -53,9 +47,9 @@ def muat_config(jalur=None):
         return {}
 
 
-def simpan_kunci(layanan, kunci, jalur=None):
+def simpan_kunci(layanan, kunci, jalur=None, tambahan=()):
     """Simpan kunci ke config 0600. Mengembalikan True bila berhasil."""
-    if layanan not in LAYANAN_BERKUNCI + KUNCI_TAMBAHAN or not kunci or not kunci.strip():
+    if layanan not in LAYANAN_BERKUNCI + tuple(tambahan) or not kunci or not kunci.strip():
         return False
     tujuan = jalur or jalur_config()
     try:
@@ -246,40 +240,6 @@ def notion_status():
         return pill("notion", "Notion", "tidak ada halaman", aktif=False)
     return pill("notion", "Notion", " | ".join(halaman[:2]), aktif=True,
                 angka=len(halaman))
-
-
-# --- LebihTeratur: kabar admin (vendor daftar, chat, pembayaran, ...) -------
-
-def url_lebihteratur():
-    dari_env = os.environ.get("MEMO_LEBIHTERATUR_URL", "").strip()
-    dari_config = str(muat_config().get("lebihteratur_url", "")).strip()
-    return (dari_env or dari_config or lebihteratur_pola.URL_BAWAAN).rstrip("/")
-
-
-def ambil_kabar(sejak=""):
-    """(daftar kabar, galat). `galat` teks pendek untuk pill, '' bila sukses.
-
-    Tanpa `sejak` hanya 5 kabar terakhir diambil: dipakai sebagai titik awal
-    tanpa membunyikan apa pun, supaya pemasangan pertama tidak membanjiri.
-    """
-    token = kunci("lebihteratur")
-    if not token:
-        return [], "belum ada token — memo-integrasi.py --buat-token"
-    q = f"?sejak={urllib.parse.quote(sejak)}&batas=50" if sejak else "?batas=5"
-    req = urllib.request.Request(
-        f"{url_lebihteratur()}/api/kabar-admin{q}",
-        headers={"Authorization": f"Bearer {token}", "User-Agent": "memo-asisten/1"})
-    try:
-        with urllib.request.urlopen(req, timeout=BATAS_HTTP) as resp:
-            return lebihteratur_pola.parse_feed(json.loads(resp.read().decode("utf-8"))), ""
-    except urllib.error.HTTPError as e:
-        if e.code == 401:
-            return [], "token ditolak server"
-        if e.code == 404:
-            return [], "server belum memasang KABAR_ADMIN_TOKEN"
-        return [], f"server galat {e.code}"
-    except Exception:  # noqa: BLE001
-        return [], "tak terjangkau"
 
 
 def tulis(pills):

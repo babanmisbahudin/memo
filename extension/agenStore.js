@@ -37,6 +37,33 @@ function parse(teks) {
     }
 }
 
+export const namaAgen = a => (a ? a[0].toUpperCase() + a.slice(1) : 'Agen');
+
+// Kalimat untuk island: siapa sedang apa, di proyek mana.
+export function kalimatIsland(s) {
+    if (!s)
+        return '';
+    const siapa = namaAgen(s.agen);
+    const di = s.proyek ? ` · ${s.proyek}` : '';
+    switch (s.status) {
+    case 'butuh_izin':
+        return `${siapa} minta izin${di}`;
+    case 'tanya':
+        return `${siapa} menunggu jawabanmu${di}`;
+    case 'selesai':
+        return `${siapa} selesai${di}`;
+    case 'galat':
+        return `${siapa} gagal${di}`;
+    case 'berpikir':
+        return `${siapa} sedang berpikir${di}`;
+    }
+    const langkah = (s.langkah ?? []).slice(-1)[0];
+    const berkas = (s.file_diubah ?? []).slice(-1)[0];
+    if (langkah?.jenis === 'edit' && berkas)
+        return `${siapa} mengubah ${berkas.berkas}${di}`;
+    return `${siapa} sedang bekerja${di}`;
+}
+
 export function tickerSesi(s) {
     if (!s)
         return '';

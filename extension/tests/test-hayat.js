@@ -46,12 +46,12 @@ h = tetaskan(h, T0);
 cek('menetas -> bayi', tahapPada(h, T0).tahap === 'bayi');
 const urut = TAHAP.map(([n]) => n);
 cek('urutan tahap', JSON.stringify(urut) === JSON.stringify(['bayi', 'balita', 'anak', 'remaja', 'dewasa', 'tua']));
-cek('lama hidup ±5 bulan', LAMA_HIDUP_HARI >= 140 && LAMA_HIDUP_HARI <= 160);
+cek('lama hidup sebulan', LAMA_HIDUP_HARI === 30);
 const pada = hari => tahapPada(h, T0 + hari * HARI_MS).tahap;
-cek('tahap menurut kalender', pada(1) === 'bayi' && pada(3) === 'balita' && pada(10) === 'anak' && pada(30) === 'remaja' &&
-    pada(60) === 'dewasa' && pada(130) === 'tua');
-cek('ukuran tumbuh', tahapPada(h, T0).ukuran < tahapPada(h, T0 + 10 * HARI_MS).ukuran &&
-    tahapPada(h, T0 + 60 * HARI_MS).ukuran === 1);
+cek('tahap menurut kalender', pada(0.5) === 'bayi' && pada(2) === 'balita' && pada(5) === 'anak' && pada(9) === 'remaja' &&
+    pada(15) === 'dewasa' && pada(27) === 'tua');
+cek('ukuran tumbuh', tahapPada(h, T0).ukuran < tahapPada(h, T0 + 5 * HARI_MS).ukuran &&
+    tahapPada(h, T0 + 15 * HARI_MS).ukuran === 1);
 
 // --- lapar, pup, kotor ---
 let r = jalan(h, 2);
@@ -104,7 +104,7 @@ const rawat = mandikan(cebok(bersihkan(beriMakan(obat, 'kue', obat._t, acak))));
 cek('obat + makan + bersihkan + cebok + mandi: sehat terus', !jalan({ ...rawat, _t: obat._t }, 3.5).h.sakit);
 
 // --- tumbuh & tua ---
-r = jalan({ ...h, lapar: 0, _t: T0 + 1.99 * HARI_MS }, 0.5);
+r = jalan({ ...h, lapar: 0, _t: T0 + 0.99 * HARI_MS }, 0.5);
 cek('pergantian tahap jadi kejadian tumbuh', r.kejadian.some(e => e.jenis === 'tumbuh' && e.tahap === 'balita'));
 const tua = majukanHayat({ ...h, lapar: 0 }, { dtMs: 60000, sekarangMs: T0 + (LAMA_HIDUP_HARI + 1) * HARI_MS, acak });
 cek('melewati lama hidup -> meninggal karena tua', tua.hayat.mati && tua.kejadian.some(e => e.jenis === 'mati' && e.sebab === 'tua'));

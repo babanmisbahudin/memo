@@ -26,15 +26,15 @@ anak dengan Memo di laptop lain.
 | Tahap | Lama (kalender) | Badan | Bisa |
 |---|---|---|---|
 | Telur | sampai disentuh / ±1 menit | telur piksel bergoyang | menetas |
-| Bayi | 2 hari | 60% ukuran, mata besar | tidur sering, merangkak (lompat kecil), sering lapar & pup |
-| Balita | 6 hari | 70% | lompat, ngintip |
-| Anak | 20 hari | 85% | semua kegiatan + atraksi |
-| Remaja | 25 hari | 100% | kadang ngambek (menolak dipanggil sekali-sekali) |
-| Dewasa | 60 hari | 100% | menikah, punya anak |
-| Tua | 40 hari | 100%, sedikit merunduk, alis/janggut piksel | lebih lambat, lebih sering tidur, tanpa atraksi berat |
+| Bayi | 1 hari | 60% ukuran, mata besar | tidur sering, merangkak (lompat kecil), sering lapar & pup |
+| Balita | 2 hari | 70% | lompat, ngintip |
+| Anak | 4 hari | 85% | semua kegiatan + atraksi |
+| Remaja | 5 hari | 100% | kadang ngambek (menolak dipanggil sekali-sekali) |
+| Dewasa | 12 hari | 100% | menikah, punya anak |
+| Tua | 6 hari | 100%, sedikit merunduk, alis/janggut piksel | lebih lambat, lebih sering tidur, tanpa atraksi berat |
 | Meninggal | — | "kembali ke bintang" | lihat [Kematian](#kematian) |
 
-Total ±153 hari. Pergantian tahap dirayakan: animasi kecil + kabar di island
+Total 30 hari (diperpendek dari 153 hari pada 2026-12-07). Pergantian tahap dirayakan: animasi kecil + kabar di island
 ("Memo sekarang balita!").
 
 ## Kebutuhan tubuh

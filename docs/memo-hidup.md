@@ -20,7 +20,7 @@ menyalakan). Memo keluar dari island sesudah ±20 detik tanpa izin/kabar baru.
 | Slider sifat | cuek↔penasaran, malas↔aktif, kalem↔iseng, pemalu↔manja |
 
 Memo pulang sendiri saat ada izin agen, notifikasi (termasuk kabar
-LebihTeratur), atau panel dibuka, lalu keluar lagi saat sepi. Ia tidak masuk
+plugin), atau panel dibuka, lalu keluar lagi saat sepi. Ia tidak masuk
 ke isi jendela yang sedang kamu pakai, menjauh dari kursor, menempel di tepi
 layar saat jendela aktif dimaksimalkan, dan menghilang saat ada aplikasi
 layar penuh, Activities, atau layar terkunci.
@@ -59,7 +59,7 @@ muncul (batu nisan "RIP" + nama, bunga); **hantu** Memo keluar dan melayang
 naik; lalu **gerbang surga** emas terbuka bila meninggal karena tua, atau
 **gerbang neraka** (api, batu merah, hantu panik tersedot) bila meninggal
 karena ditelantarkan. Sesudahnya **telur baru** jatuh di samping makam.
-Makam tetap di lantai ±3 hari (klik = kenangan singkatnya). Animasi ini
+Makam tetap di lantai ±2 menit (klik = kenangan singkatnya). Animasi ini
 tidak bisa diputus kursor.
 
 **Efek:** bayangan piksel di lantai di bawah Memo (mengecil saat melompat

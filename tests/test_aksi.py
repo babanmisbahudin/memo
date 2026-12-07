@@ -28,7 +28,7 @@ def cek(label, syarat, info=""):
 
 
 with tempfile.TemporaryDirectory() as home:
-    for d in ("Projects/memo", "Projects/lebihteratur-api", "Unduhan", "Documents/Kuliah", "Pictures"):
+    for d in ("Projects/memo", "Projects/toko-api", "Unduhan", "Documents/Kuliah", "Pictures"):
         os.makedirs(os.path.join(home, d))
     os.makedirs(os.path.join(home, ".config"))
     with open(os.path.join(home, ".config", "user-dirs.dirs"), "w") as f:
@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory() as home:
     cek("buka folder memo -> ~/Projects/memo", p("buka folder memo")["target"] == f"{home}/Projects/memo")
     cek("folder XDG ikut user-dirs (Unduhan)", p("buka downloads")["target"] == f"{home}/Unduhan")
     cek("folder unduhan", p("buka folder unduhan")["target"] == f"{home}/Unduhan")
-    cek("huruf besar & spasi->tanda hubung", p("buka folder lebihteratur api")["target"] == f"{home}/Projects/lebihteratur-api")
+    cek("huruf besar & spasi->tanda hubung", p("buka folder toko api")["target"] == f"{home}/Projects/toko-api")
     cek("proyek <nama>", p("buka folder proyek memo")["target"] == f"{home}/Projects/memo")
     cek("subfolder dokumen", p("buka folder kuliah")["target"] == f"{home}/Documents/Kuliah")
     cek("jalur ~/", p("buka folder ~/Pictures")["target"] == f"{home}/Pictures")

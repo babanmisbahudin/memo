@@ -1,5 +1,5 @@
 // Riwayat kabar & agen untuk tab Riwayat panel Memo: semua yang lewat di
-// island hari ini (notifikasi, kabar LebihTeratur, agen selesai/galat, izin).
+// island hari ini (notifikasi, kabar plugin, agen selesai/galat, izin).
 // Murni: tanpa St/Clutter/Meta, disimpan/dimuat sebagai JSON oleh island.
 //
 // entri: { waktu (ms), jenis: 'agen' | 'kabar' | 'notifikasi', judul, isi,
