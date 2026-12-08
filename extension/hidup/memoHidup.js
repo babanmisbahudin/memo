@@ -902,6 +902,14 @@ export class MemoHidup {
         this.simpan();
     }
 
+    // Item Studio yang sudah dibeli ("kategori:id").
+    bukaItem(kunci) {
+        const lama = this._hayat.terbuka ?? [];
+        if (!lama.includes(kunci))
+            this._hayat = { ...this._hayat, terbuka: [...lama, kunci] };
+        this.simpan();
+    }
+
     ubahIdentitas(identitas) {
         this._hayat = ubahIdentitas(this._hayat, identitas);
         this._terapkanAvatar();
@@ -1165,7 +1173,10 @@ export class MemoHidup {
         this._segarkanNoda();
         this._rupa.visible = !telur && !h.mati;
         this._rupa.queue_repaint();
-        this._face.setAvatar({ mata: h.avatar.mata, warnaMata: warnaMataDipakai(h.avatar), mulut: h.avatar.mulut, pipi: h.avatar.pipi });
+        const wajah = { mata: h.avatar.mata, warnaMata: warnaMataDipakai(h.avatar), mulut: h.avatar.mulut, pipi: h.avatar.pipi };
+        this._face.setAvatar(wajah);
+        // Mata di island ikut rupa Memo sekarang.
+        this._island.samakanRupa?.(wajah, WARNA_BADAN[h.avatar.warna]?.badan, h.avatar.bentuk);
         this._island._face?.setAvatar?.({ mata: h.avatar.mata });
         this._u = telur ? 1 : tahapPada(h, Date.now()).ukuran;
         this._gerak.setSkala(this._u);

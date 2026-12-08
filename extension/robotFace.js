@@ -251,6 +251,8 @@ export class RobotFace {
             params.hue = this._tintHue;
         if (this._tintGlow > 0)
             params.glow = Math.min(1, params.glow + this._tintGlow);
+        if (this.skala)
+            params.skala = this.skala;
         if (this._mata)
             params.mata = this._mata;
         if (this._warnaMata)
@@ -283,7 +285,21 @@ export class RobotFace {
         const cr = this.actor.get_context();
         try {
             const [width, height] = this.actor.get_surface_size();
-            drawFace(cr, width, height, this._currentParams());
+            const params = this._currentParams();
+            // Latar kepala berwarna badan Memo (hanya wajah di island).
+            if (this.badan) {
+                const [r, g, b] = [1, 3, 5].map(i => parseInt(this.badan.warna.slice(i, i + 2), 16) / 255);
+                const sudut = this.badan.bentuk === 'kotak' ? 4 : height / 2;
+                cr.setSourceRGB(r, g, b);
+                cr.newSubPath();
+                cr.arc(width - sudut, sudut, sudut, -Math.PI / 2, 0);
+                cr.arc(width - sudut, height - sudut, sudut, 0, Math.PI / 2);
+                cr.arc(sudut, height - sudut, sudut, Math.PI / 2, Math.PI);
+                cr.arc(sudut, sudut, sudut, Math.PI, 1.5 * Math.PI);
+                cr.closePath();
+                cr.fill();
+            }
+            drawFace(cr, width, height, params);
         } catch (e) {
             console.error(`[dynamic-island] gagal menggambar wajah: ${e}`);
         } finally {

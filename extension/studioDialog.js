@@ -30,8 +30,10 @@ const LOMPAT = [0, 8, 13, 15, 13, 8, 3, 0];
 
 export class StudioMemo {
     // hayat: hayat Memo sekarang; onSimpan({ nama, kelamin, avatar }).
-    constructor({ hayat, onSimpan }) {
-        this._terbuka = hayat.terbuka ?? [];
+    constructor({ hayat, onSimpan, koin = () => 0, beli = () => false }) {
+        this._koin = koin;
+        this._beli = beli;
+        this._terbuka = [...hayat.terbuka ?? []];
         this._rupa = rapikanRupa(hayat.avatar);
         this._kelamin = hayat.kelamin ?? null;
         this._telur = hayat.tahap === 'telur';
@@ -79,6 +81,8 @@ export class StudioMemo {
         kanan.add_child(this._isiTab);
         this._info = new St.Label({ style_class: 'memo-langkah', text: '' });
         kanan.add_child(this._info);
+        this._tombolBeli = this._tombol('', () => this.beli());
+        kanan.add_child(this._tombolBeli);
 
         this.dialog.contentLayout.add_child(akar);
         this.dialog.setButtons([
@@ -180,6 +184,16 @@ export class StudioMemo {
         return KATEGORI.filter(k => !bolehDipilih(k, this._rupa[k], this._terbuka));
     }
 
+    // Buka item terkunci yang sedang dipilih dengan koin.
+    beli() {
+        const [k] = this.terkunci;
+        if (!k || !this._beli(k, this._rupa[k], harga(k, this._rupa[k])))
+            return false;
+        this._terbuka.push(`${k}:${this._rupa[k]}`);
+        this._segarkan(true);
+        return true;
+    }
+
     simpan() {
         if (this.terkunci.length || !this._kelamin) {
             this._segarkan(false);
@@ -214,6 +228,17 @@ export class StudioMemo {
         this._info.text = t(!this._kelamin ? 'pilih jenis kelamin dulu'
             : kunci.length ? `terkunci: ${kunci.map(k => NAMA_ID[this._rupa[k]] ?? this._rupa[k]).join(', ')} — butuh koin`
                 : this._telur ? 'siap menetas!' : 'siap disimpan');
+        if (this._tombolBeli) {
+            const [k] = kunci;
+            const punya = this._koin();
+            this._tombolBeli.visible = !!k;
+            if (k) {
+                const h = harga(k, this._rupa[k]);
+                this._tombolBeli.label = punya >= h ? `${t('buka')} ${t(NAMA_ID[this._rupa[k]] ?? this._rupa[k])} · ${h} ${t('koin')}`
+                    : `${t('koin kurang')}: ${punya}/${h}`;
+                this._tombolBeli.reactive = punya >= h;
+            }
+        }
         if (this._tombolSimpan)
             this._tombolSimpan.reactive = !kunci.length && !!this._kelamin;
         this._pratinjau.queue_repaint();

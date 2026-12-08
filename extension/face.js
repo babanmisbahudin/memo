@@ -128,6 +128,11 @@ export function drawFace(cr, width, height, params) {
     const centerX = width / 2;
     const centerY = height / 2;
 
+    // `skala` membesarkan seluruh wajah dari tengah (island memakai mata besar).
+    cr.translate(centerX, centerY);
+    cr.scale(params.skala ?? 1, params.skala ?? 1);
+    cr.translate(-centerX, -centerY);
+
     const cell = 2.1;
     const alpha = 0.72 + 0.28 * params.glow;
     const defaultMata = params.terang ? [0.1, 0.1, 0.12] : [0.95, 0.97, 1];

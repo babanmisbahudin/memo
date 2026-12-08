@@ -609,13 +609,12 @@ export class PanelMemo {
             this._island.menu.close();
             this._island.hidup?.panggilKeSini();
         }, { ikon: 'call-start-symbolic' }));
-        kontrol.add_child(tombol('pulang', 'memo-btn-gelap', () => {
-            this._island.hidup?.pulang();
-            this.segarkanMemo();
-        }, { ikon: 'go-home-symbolic' }));
-        const jalan = tombol('jalan: off', 'memo-btn-gelap', () => {
+        // Satu tombol: mengajak Memo jalan-jalan (juga selagi panel terbuka),
+        // atau menyuruhnya pulang.
+        const jalan = tombol('ajak jalan', 'memo-btn-gelap', () => {
             const h = this._island.hidup;
             h?.setAktif(!h.aktif);
+            this._hentiPanggung();
             this.segarkanMemo();
         });
         kontrol.add_child(jalan);
@@ -729,6 +728,9 @@ export class PanelMemo {
 
     _mainPanggung(nama, opsi = {}) {
         this._hentiPanggung();
+        // Memo sedang di desktop: perawatannya dimainkan di sana.
+        if (this._island.hidup?.diLuar)
+            return;
         const lama = { makan: 24, obat: 20 }[nama];
         const rencana = lama ? null : rencanaPerawatan(nama, { x: 0, y: 0 }, { lamaTidur: 48 });
         this._animPanggung = { nama, f: 0, n: lama ?? lamaAtraksi(rencana), rencana, ekspresi: null,
@@ -850,6 +852,12 @@ export class PanelMemo {
                 gambarTelur(cr, cx, lantai, hy.avatar.warna);
                 return;
             }
+            // Memo sedang jalan-jalan: kamarnya kosong.
+            if (h.diLuar) {
+                cr.scale(1 / s, 1 / s);
+                this._gambarDepan(cr, l, t);
+                return;
+            }
             const rupa = { ...hy.avatar, kelamin: hy.kelamin, tahap: hy.tahap,
                 ukuran: tahapPada(hy, Date.now()).ukuran, kotor: hy.kotor, t: GLib.get_monotonic_time() / 1e6,
                 ekspresi: hy.sakit ? 'sakit' : h.kegiatan === 'tidur' ? 'tidur' : 'netral' };
@@ -930,14 +938,14 @@ export class PanelMemo {
         const k = h?.kebutuhan ?? {};
         for (const [nama, b] of Object.entries(m.batang))
             b.nilai = k[nama] ?? 0;
-        m.jalan.get_child().get_children().at(-1).text = t(h?.aktif ? 'jalan: on' : 'jalan: off');
+        m.jalan.get_child().get_children().at(-1).text = t(h?.aktif ? 'suruh pulang' : 'ajak jalan');
         if (h?.aktif)
             m.jalan.add_style_class_name('memo-btn-aktif');
         else
             m.jalan.remove_style_class_name('memo-btn-aktif');
         // Aktivitas rumah + kebahagiaan.
         if (m.aktivitas && h) {
-            m.aktivitas.text = h.diLuar || hy.tahap === 'telur' ? ''
+            m.aktivitas.text = hy.tahap === 'telur' ? '' : h.diLuar ? t('Memo sedang jalan-jalan di desktop')
                 : t(this._adegan(this._panggung.width).teks);
             const skor = skorKebutuhan({ lapar: k.lapar ?? 0, kotor: k.kotor ?? 0, energi: k.energi ?? 0, bosan: k.bosan ?? 0 });
             m.kebahagiaan.text = t('kebahagiaan');
@@ -2327,7 +2335,7 @@ export class PanelMemo {
             }
             this._targetJourney.add_child(kartu);
         }
-        this._targetInfo.text = `koin ${d.koin}`;
+        this._targetInfo.text = `koin ${d.koin} · tugas & langkah +5, kebiasaan +10 · belanja di Studio Memo`;
     }
 
     // Pengingat kebiasaan: island menampilkan kabar saat jam kebiasaan lewat dan belum

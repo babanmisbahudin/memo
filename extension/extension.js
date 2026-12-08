@@ -9,6 +9,7 @@ import Meta from 'gi://Meta';
 import Gvc from 'gi://Gvc';
 
 import { RobotFace } from './robotFace.js';
+import { belanja } from './habitPola.js';
 import { RobotService } from './robotService.js';
 import { buka as bukaLaptop } from './bukaLaptop.js';
 import { AgenStore, kalimatIsland, namaAgen, tickerSesi } from './agenStore.js';
@@ -134,6 +135,7 @@ class Island {
         
         
         this._face = new RobotFace();
+        this._face.skala = 1.35;  // ukuran asli nyaris tak terlihat di island; lebih besar, mata terpotong
         // Gerak tubuh ala Mochi; amplitudo kecil supaya tidak keluar top bar.
         this._gerak = new Gerak(this._face.actor, { amplitudo: 0.45, arahPartikel: 1, blokPartikel: 2 });
         
@@ -170,8 +172,6 @@ class Island {
 
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open) {
-                // Panel dibuka dari mana pun -> Memo pulang dulu ke island.
-                this._hidup?.pulang();
                 // Panel naik menutupi strip island, jadi baris teratas
                 // langsung tab + kontrol, bukan jam/notifikasi.
                 this.menu.actor.set_style(`-boxpointer-gap: ${-Math.round(this._pill.height)}px;`);
@@ -507,7 +507,7 @@ class Island {
     // Boleh keluar: tidak ada izin/kabar yang tampil, panel tertutup, dan
     // sepi sejak kabar terakhir.
     bolehKeluar() {
-        return !this._izinTampil && !this._eventActive && !this.menu.isOpen &&
+        return !this._izinTampil && !this._eventActive &&
             Date.now() - this._kabarTerakhir >= SEPI_SEBELUM_KELUAR_MS;
     }
 
@@ -528,13 +528,28 @@ class Island {
         this.gerak('sapa', { diam: true });
     }
 
+    // Wajah island = wajah Memo sekarang: warna badan, bentuk, dan matanya.
+    samakanRupa(wajah, badan, bentuk) {
+        this._face.badan = badan ? { warna: badan, bentuk } : null;
+        this._face.setAvatar(wajah);
+    }
+
     // Studio Memo: wizard lahir atau editor avatar.
     bukaStudio(edit = false) {
         const h = this._hidup;
         if (!h || (!edit && !h.hayat.perluNama))
             return null;
         this.menu.close();
-        this._studio = new StudioMemo({ hayat: h.hayat, onSimpan: ident => {
+        const koin = () => this._panel.bacaTargetData().koin;
+        const beli = (kategori, id, harga) => {
+            const d = belanja(this._panel.bacaTargetData(), harga);
+            if (!d)
+                return false;
+            this._panel.simpanTargetData(d);
+            h.bukaItem(`${kategori}:${id}`);
+            return true;
+        };
+        this._studio = new StudioMemo({ hayat: h.hayat, koin, beli, onSimpan: ident => {
             if (h.hayat.perluNama)
                 h.lahirkan(ident);
             else

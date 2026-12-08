@@ -5,6 +5,7 @@
 
 export const KOIN_HABIT = 10;      // per kebiasaan yang ditandai selesai
 export const KOIN_LANGKAH = 5;     // per langkah journey yang selesai
+export const KOIN_TUGAS = 5;       // per tugas "hari ini" yang selesai
 export const HARI_GRID = 30;
 
 const RE_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
@@ -98,9 +99,10 @@ export function catatHabit(d, id, tanggal, selesai = true) {
     const h = d.habits.find(x => x.id === id);
     if (!h)
         throw new TypeError(`habit tidak ditemukan: ${id}`);
-    const sudahSelesai = h.hari[tanggal] === true;
+    // Tanggal yang pernah dicatat (selesai atau dibatalkan) sudah pernah dibayar.
+    const pernah = h.hari[tanggal] !== undefined;
     const hariBaru = { ...h.hari, [tanggal]: selesai };
-    const koin = d.koin + (selesai && !sudahSelesai ? KOIN_HABIT : 0);
+    const koin = d.koin + (selesai && !pernah ? KOIN_HABIT : 0);
     return {
         ...d, koin,
         habits: d.habits.map(x => (x.id === id ? { ...x, hari: hariBaru } : x)),
@@ -166,15 +168,21 @@ export function selesaikanLangkah(d, journeyId, langkahId, selesai = true) {
     const l = j?.langkah.find(x => x.id === langkahId);
     if (!l)
         throw new TypeError(`langkah tidak ditemukan: ${journeyId}/${langkahId}`);
-    const baru = !l.selesai && selesai;
+    const baru = !l.selesai && selesai && !l.dibayar;
     const koin = d.koin + (baru ? KOIN_LANGKAH : 0);
     return {
         ...d, koin,
         journeys: d.journeys.map(x => (x.id !== journeyId ? x : {
             ...x,
-            langkah: x.langkah.map(y => (y.id === langkahId ? { ...y, selesai } : y)),
+            langkah: x.langkah.map(y => (y.id === langkahId ? { ...y, selesai, dibayar: y.dibayar || selesai } : y)),
         })),
     };
+}
+
+// Memotong koin untuk membuka item Studio; null bila koinnya kurang.
+export function belanja(d, harga) {
+    sahData(d);
+    return harga > 0 && d.koin >= harga ? { ...d, koin: d.koin - harga } : null;
 }
 
 export function persenJourney(j) {
@@ -342,7 +350,10 @@ export function selesaikanCeklis(d, id, selesai = true) {
         if (j?.langkah.some(l => l.id === langkahId && !l.selesai))
             hasil = selesaikanLangkah(d, journeyId, langkahId, true);
     }
-    return { ...hasil, ceklis: hasil.ceklis.map(x => (x.id === id ? { ...x, selesai } : x)) };
+    // Tugas yang tertaut journey sudah dibayar lewat langkahnya.
+    const baru = selesai && !c.selesai && !c.dibayar && !c.langkahRef;
+    return { ...hasil, koin: hasil.koin + (baru ? KOIN_TUGAS : 0),
+        ceklis: hasil.ceklis.map(x => (x.id === id ? { ...x, selesai, dibayar: x.dibayar || selesai } : x)) };
 }
 
 // Ganti hari: tugas belum selesai dari hari sebelumnya dibawa ke hariIni.

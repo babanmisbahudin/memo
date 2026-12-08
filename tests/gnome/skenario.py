@@ -425,6 +425,7 @@ cek("hayat: rupa (antena + empeng bayi) di atas badan", k == [True, True, "perem
 # Panggung Memo di Beranda: badan utuh + animasi rawat di panel.
 ev("const i = memoUji.island(); i.menu.open(); i._panel.pilihTab('beranda'); return true;")
 time.sleep(0.8)
+ev("memoUji.island().hidup.setAktif(false); return true;"); time.sleep(3)
 k = ev("const p = memoUji.island()._panel; const m = p._memo.aksi.get_children()[0].get_children()[2]; "
        "m.emit('clicked', 1); return [p._animPanggung?.nama, p._panggung.mapped, memoUji.island().menu.isOpen];")
 cek("panel: tombol mandi -> animasi di panggung, panel tetap terbuka", k == ["mandi", True, True], k)
@@ -622,6 +623,25 @@ jw.kill(); jw.wait(5)
 daemon2.terminate(); daemon2.wait(5)
 cek("riwayat tersimpan di cache uji, bukan ~/.cache asli", os.path.exists(f"{T}/cache/memo/riwayat.json"))
 # "pakai dialog bawaan" sengaja dipicu uji cadangan menu daya di atas.
+# Satu tombol jalan/pulang: Memo keluar walau panel terbuka.
+ev("const i = memoUji.island(); i.menu.open(); i._panel.pilihTab('beranda'); i.hidup.setAktif(false); i._kabarTerakhir = 0; return true;"); time.sleep(2.5)
+TJ = "const p = memoUji.island()._panel; p._memo.jalan.emit('clicked', 1); return p._memo.jalan.get_child().get_children().at(-1).text;"
+k = ev(TJ); time.sleep(2.5)
+k2 = ev("const i = memoUji.island(); return [i.menu.isOpen, i.hidup.diLuar, i.hidup.actor.visible];")
+cek("ajak jalan: Memo keluar selagi panel terbuka", k == "suruh pulang" and k2 == [True, True, True], [k, k2])
+potret("24-jalan-panel", (0, 0, 1600, 900))
+k = ev(TJ); time.sleep(3)
+k2 = ev("const i = memoUji.island(); return [i.menu.isOpen, i.hidup.diLuar];")
+cek("suruh pulang: Memo kembali ke rumah", k == "ajak jalan" and k2 == [True, False], [k, k2])
+ev("memoUji.island().menu.close(); return true;")
+# Island mengikuti rupa Memo; koin bisa dibelanjakan di Studio.
+k = ev("const i = memoUji.island(); return [i._face.badan?.warna ?? null, i.hidup.hayat.avatar.warna];")
+cek("wajah island berwarna badan Memo", isinstance(k, list) and str(k[0]).startswith("#"), k)
+potret("25-wajah-island", (500, 0, 600, 60))
+k = ev("const i = memoUji.island(); const p = i._panel; p.simpanTargetData({...p.bacaTargetData(), koin: 999}); const s = i.bukaStudio(true); "
+       "let ada = null; for (const kat of ['kepala', 'ekstra', 'mulut', 'warna', 'pola']) { for (let n = 0; n < 12 && !ada; n++) { s.geser(kat, 1); if (s.terkunci.length) ada = kat; } if (ada) break; } "
+       "const dibeli = s.beli(); const sisa = p.bacaTargetData().koin; const hasil = [!!ada, dibeli, sisa < 999, s.terkunci.length, i.hidup.hayat.terbuka.length > 0]; s.dialog.close(); return hasil;")
+cek("Studio: item terkunci bisa dibeli dengan koin", k == [True, True, True, 0, True], k)
 # Jalan-jalan mati (Memo di rumah terus): kebutuhan & pup tetap berjalan, kamar bergerak.
 H2 = "const h = memoUji.island().hidup; "
 ev(H2 + "h.setAktif(false); return true;"); time.sleep(2.5)
