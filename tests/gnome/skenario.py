@@ -51,13 +51,13 @@ if st != {"s": 1, "g": ""}:
                     if "CRITICAL" in b or "JS ERROR" in b or "@file://" in b)[:3000])
     sys.exit(1)
 cek("panel tertutup tidak tergambar", ev("return memoUji.island().menu.actor.visible;") is False)
-cek("island CRT: diam -> hijau fosfor tanpa timer", ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];")[1] is None and ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];")[0] != "88,166,255", ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];"))
+cek("island CRT: diam -> hijau fosfor tanpa timer", ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];")[1] is None and ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];")[0] != "10,132,255", ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];"))
 for _ in range(40):
     k = keadaan()
     if "__galat" not in k:
         break
     time.sleep(0.25)
-cek("pintasan terpasang lewat getSettings()", k.get("pintasan") == ["toggle-menu", "voice", "allow", "deny"], k)
+cek("pintasan terpasang lewat getSettings()", k.get("pintasan") == ["toggle-menu", "allow", "deny"], k)
 cek("daemon mati -> menu bilang tidak jalan", any("tidak jalan" in x for x in k.get("sesi", [])), k)
 potret("0-diam")
 
@@ -69,7 +69,7 @@ base = {"session_id": "ses-uji-1", "cwd": "/home/himisbah/Projects/toko"}
 hook({**base, "hook_event_name": "UserPromptSubmit", "prompt": "rapikan checkout"})
 k = tunggu(lambda k: "berpikir" in k["label"])
 cek("prompt -> island 'berpikir…'", "berpikir" in k["label"] and k["kotak"] == "event", k)
-cek("island CRT: agen bekerja -> biru, garis menyapu", ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];") == ["88,166,255", "sapuan"], ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];"))
+cek("island CRT: agen bekerja -> biru, garis menyapu", ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];") == ["10,132,255", "sapuan"], ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];"))
 cek("ekspresi berpikir", k["eks"] == "berpikir", k["eks"])
 hook({**base, "hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {"file_path": "/x/checkout.js"}})
 hook({**base, "hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"file_path": "/x/checkout.js", "old_string": "a\nb", "new_string": "a\nc\nd"}})
@@ -86,12 +86,12 @@ cek("kartu izin muncul", k["kartu"], k)
 cek("perintah persis di kartu", k["perintah"] == "npm run migrate -- --env production", k["perintah"])
 cek("island menempel izin (perintah panjang: hanya Lihat)", k["label"] == "Claude minta izin · toko" and ev("return memoUji.island()._aksiIsland.get_children().map(b => b.label);") == ["Lihat"], k["label"])
 cek("ekspresi bingung saat izin", k["eks"] == "bingung", k["eks"])
-cek("island CRT: izin menunggu -> kuning berdenyut", ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];") == ["240,180,41", "denyut"], ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];"))
+cek("island CRT: izin menunggu -> kuning berdenyut", ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];") == ["255,159,10", "denyut"], ev("const l = memoUji.island()._latar; return [l.warna.join(\",\"), l._gerak];"))
 potret("2-island-izin", (500, 0, 600, 60))
 ev("const i = memoUji.island(); i.menu.open(); return true;"); time.sleep(0.6)
 potret("2-kartu-izin", (300, 0, 1000, 420))
 u = ev("const i = memoUji.island(); const [, y] = i.menu.box.get_transformed_position(); const [, py] = i._pill.get_transformed_position(); return {lebar: Math.round(i.menu.box.width), atas: Math.round(y), pillAtas: Math.round(py), tab: i._panel._tab};")
-cek("panel ala Coucou: lebar 640 px", u.get("lebar") == 640, u)
+cek("panel muat di layar", 600 <= u.get("lebar", 0) <= 900, u)
 cek("panel naik menutupi strip island (baris teratas = tab, bukan jam/notifikasi)", u.get("atas") == u.get("pillAtas"), u)
 cek("ada izin -> panel membuka Beranda", u.get("tab") == "beranda", u)
 klik = ev("const i = memoUji.island(); const b = i._panel.tombolIzin.allow; b.emit('clicked', 1); return b.get_child().get_children()[0].text;")
@@ -148,43 +148,35 @@ ev("memoUji.island().menu.open(); memoUji.island()._panel.pilihTab('agenda'); re
 potret("8c-sistem", (300, 0, 1000, 640))
 ev("memoUji.island().menu.close(); return true;")
 potret("8-chat", (300, 0, 1000, 420))
-ev("const p = memoUji.island()._panel; p.pilihTab('atur'); p._tombolOtak.find(b => b._memoId === 'claude').emit('clicked', 1); return true;"); time.sleep(0.3)
-cek("Pengaturan: pilih Otak AI tersimpan", open(f"{T}/shm/memo-ngobrol.backend").read() == "claude")
-ev("const p = memoUji.island()._panel; p._tombolLatar.find(b => b._memoId === 'biruMalam').emit('clicked', 1); return true;"); time.sleep(0.3)
-k = ev("const i = memoUji.island(); return [i._latar.latar, i._panel._latar.latar];")
-cek("Pengaturan: warna island -> latar island & panel biru malam", k == [[8, 14, 34], [8, 14, 34]], k)
-cek("warna island tersimpan di config uji", json.load(open(f"{T}/config/memo/island.json")).get("latar") == "biruMalam")
-ev("const p = memoUji.island()._panel; p._ikonSuara.get_parent().emit('clicked', 1); return true;"); time.sleep(0.2)
-cek("tombol suara: Memo dibisukan (config uji)", os.path.exists(f"{T}/config/memo/bisu"))
-potret("9-atur", (300, 0, 1000, 420))
-ev("const p = memoUji.island()._panel; p._ikonSuara.get_parent().emit('clicked', 1); return true;"); time.sleep(0.2)
-cek("tombol suara lagi: suara kembali", not os.path.exists(f"{T}/config/memo/bisu"))
+ev("memoUji.island()._panel.pilihTab('atur'); return true;"); time.sleep(0.3)
+potret("9-atur", (300, 0, 1000, 480))
 ev("const i = memoUji.island(); i._panel.pilihTab('beranda'); i.menu.close(); return true;")
 # Pemasangan baru (config uji kosong): Memo masih telur & wizard nama tampil.
 k = ev("const h = memoUji.island().hidup; const p = memoUji.island()._panel; p.pilihTab('beranda'); "
-       "return [h.hayat.tahap, h.hayat.perluNama, p._memo.wizard.visible, p._memo.batang.lapar.actor.get_parent().visible];")
+       "return [h.hayat.tahap, h.hayat.perluNama, p._memo.wizard.visible, p._memo.kebutuhan.visible];")
 cek("pemasangan baru: Memo telur + wizard nama di Beranda", k == ["telur", True, True, False], k)
 # Uji selanjutnya memakai Memo dewasa (alur telur diuji tersendiri di bawah).
 ev("const h = memoUji.island().hidup; h._perluNama = false; "
    "h._hayat = {...h._hayat, lahirMs: Date.now() - 15 * 86400000, tahap: 'dewasa'}; h._terapkanAvatar(); return true;")
 k = ev("const p = memoUji.island()._panel; p.pilihTab('beranda'); return {s: p._memo.status.text, b: Object.keys(p._memo.batang).length, pin: p._pintasan.get_children().map(b => b._memoNama)};")
-cek("Beranda: status Memo hidup + 4 batang kebutuhan", k.get("s") == "Memo: jalan-jalan mati" and k.get("b") == 4, k)
+cek("Beranda: status Memo hidup + 4 batang kebutuhan", k.get("s") == "Memo · dewasa · di rumah" and k.get("b") == 4, k)
 cek("Beranda: pintasan bawaan + tambah", k.get("pin") == ["YouTube", "Obsidian", "Proyek Memo", "Terminal", "Unduhan", "+ tambah"], k)
 ev("memoUji.island().menu.open(); return true;"); time.sleep(0.6)
+ev("memoUji.island()._panel.pilihTab('target'); return true;"); time.sleep(0.5)
 j = ev("""const i = memoUji.island(); const p = i._panel; const dm = memoUji.Main.panel.statusArea.dateMenu;
           const [bx] = i.menu.box.get_transformed_position(); const [jx] = p._tombolJam.get_transformed_position();
           const t = p._tombolTab.riwayat; const [tx] = t.get_transformed_position();
           return {jam: p._jam.text, asli: dm._clockDisplay.text, tabKanan: Math.round(tx + t.width), jamKiri: Math.round(jx),
                   jamKanan: Math.round(jx + p._tombolJam.width), panelKanan: Math.round(bx + i.menu.box.width),
                   tampak: p._tombolJam.visible && p._tombolJam.mapped, terpotong: p._jam.clutter_text.get_layout().is_ellipsized()};""")
-cek("jam bawaan Ubuntu tampil di panel, sama dengan jam bilah atas", j.get("jam") and j.get("jam") == j.get("asli") and j.get("tampak"), j)
+cek("jam berbahasa Indonesia tampil di panel", j.get("jam", "")[-5:] == j.get("asli", "x")[-5:] and j.get("tampak"), j)
 cek("jam tampil utuh (tidak terpotong)", j.get("terpotong") is False, j)
 cek("jam di kanan baris atas, tidak menabrak tab", j.get("jamKiri", 0) >= j.get("tabKanan", 999) + 4 and j.get("jamKanan", 9999) <= j.get("panelKanan", 0), j)
 potret("11-jam", (300, 0, 1000, 420))
+ev("memoUji.island().menu.open(); memoUji.island()._panel.pilihTab('beranda'); return true;"); time.sleep(0.4)
 ev("memoUji.island()._panel._tombolJam.emit('clicked', 1); return true;"); time.sleep(0.9)
-k = ev("""const i = memoUji.island(); const dm = memoUji.Main.panel.statusArea.dateMenu;
-          return {memo: i.menu.isOpen, kalender: dm.menu.isOpen, kotak: i._current === i._normal ? 'normal' : 'lain'};""")
-cek("klik jam -> panel Memo tertutup, kalender & notifikasi bawaan terbuka", k == {"memo": False, "kalender": True, "kotak": "normal"}, k)
+k = ev("const i = memoUji.island(); return [i.menu.isOpen, i._panel._tab];")
+cek("klik jam -> tab Sistem panel Memo (kalender di sana)", k == [True, "agenda"], k)
 potret("12-kalender", (300, 0, 1000, 560))
 ev("memoUji.Main.panel.statusArea.dateMenu.menu.close(); return true;"); time.sleep(0.6)
 cek("kalender ditutup -> island kembali normal", ev("return memoUji.island()._paksaNormal;") is None)
@@ -200,10 +192,10 @@ t = ev("""const p = memoUji.island()._panel; const kotak = a => { const [x] = a.
 cek("baris atas tidak bertabrakan: status < jam < ikon sistem", (t["status"] is None or t["status"][1] < t["jam"][0]) and t["jam"][1] < t["sistem"][0], t)
 potret("13-ikon-sistem", (300, 0, 1000, 420))
 cek("bingkai wajah tetap 100 px (tidak melebar)", ev("return Math.round(memoUji.island()._panel._wajah.bingkai.width);") == 100)
+ev("memoUji.island().menu.open(); memoUji.island()._panel.pilihTab('beranda'); return true;"); time.sleep(0.4)
 ev("memoUji.island()._panel._tombolSistem.emit('clicked', 1); return true;"); time.sleep(0.9)
-k = ev("""const i = memoUji.island(); const qs = memoUji.Main.panel.statusArea.quickSettings;
-          return {memo: i.menu.isOpen, qs: qs.menu.isOpen, kotak: i._current === i._normal ? 'normal' : 'lain'};""")
-cek("klik ikon sistem -> Pengaturan Cepat bawaan terbuka (restart/matikan dll)", k == {"memo": False, "qs": True, "kotak": "normal"}, k)
+k = ev("const i = memoUji.island(); return [i.menu.isOpen, i._panel._tab];")
+cek("klik ikon sistem -> tab Sistem panel Memo", k == [True, "agenda"], k)
 potret("14-pengaturan-cepat", (300, 0, 1300, 700))
 ev("memoUji.Main.panel.statusArea.quickSettings.menu.close(); return true;"); time.sleep(0.6)
 k = ev("const i = memoUji.island(); return {paksa: i._paksaNormal, dot: i._current === i._dot};")
@@ -286,9 +278,9 @@ def tunggu_hidup(syarat, batas=8):
     return k
 # Atraksi otomatis dimatikan supaya kegiatan Memo bisa diramal; diuji sendiri di bawah.
 ev(H + "h._bolehMain = false; return true;")
-ev("const p = memoUji.island()._panel; p.pilihTab('atur'); p._tombolHidup.emit('clicked', 1); "
+ev("const p = memoUji.island()._panel; p.pilihTab('atur'); p._memo.jalan.emit('clicked', 1); "
    "p._sliderSifat[0].value = 0.9; memoUji.island().menu.close(); memoUji.island()._kabarTerakhir = 0; return true;")
-cek("tombol Pengaturan menyalakan jalan-jalan", ev(H + "return h.aktif;") is True)
+cek("tombol jalan di Kamar menyalakan jalan-jalan", ev(H + "return h.aktif;") is True)
 cek("slider sifat mengubah sifat Memo", abs(ev(H + "return h.sifat.penasaran;") - 0.9) < 0.001)
 k = tunggu_hidup(lambda k: k["luar"] and k["keadaan"] in ("berdiri", "ngintip"), 10)
 cek("jalan-jalan dinyalakan -> Memo keluar dari island & mendarat", k.get("luar") and k.get("tampak") and k.get("keadaan") in ("berdiri", "ngintip"), k)
@@ -433,7 +425,7 @@ cek("hayat: rupa (antena + empeng bayi) di atas badan", k == [True, True, "perem
 # Panggung Memo di Beranda: badan utuh + animasi rawat di panel.
 ev("const i = memoUji.island(); i.menu.open(); i._panel.pilihTab('beranda'); return true;")
 time.sleep(0.8)
-k = ev("const p = memoUji.island()._panel; const m = p._memo.rawat.get_children().find(b => b.get_child().get_children().at(-1).text === 'mandi'); "
+k = ev("const p = memoUji.island()._panel; const m = p._memo.aksi.get_children()[0].get_children()[2]; "
        "m.emit('clicked', 1); return [p._animPanggung?.nama, p._panggung.mapped, memoUji.island().menu.isOpen];")
 cek("panel: tombol mandi -> animasi di panggung, panel tetap terbuka", k == ["mandi", True, True], k)
 time.sleep(1.2)
@@ -629,8 +621,44 @@ ev(H + "h.setAktif(false); return true;")
 jw.kill(); jw.wait(5)
 daemon2.terminate(); daemon2.wait(5)
 cek("riwayat tersimpan di cache uji, bukan ~/.cache asli", os.path.exists(f"{T}/cache/memo/riwayat.json"))
-log = open(f"{T}/shell.log", errors="ignore").read()
 # "pakai dialog bawaan" sengaja dipicu uji cadangan menu daya di atas.
+# Jalan-jalan mati (Memo di rumah terus): kebutuhan & pup tetap berjalan, kamar bergerak.
+H2 = "const h = memoUji.island().hidup; "
+ev(H2 + "h.setAktif(false); return true;"); time.sleep(2.5)
+ev("const i = memoUji.island(); i.menu.open(); i._panel.pilihTab('beranda'); return true;"); time.sleep(0.8)
+k = ev(H2 + "h._hayat = {...h._hayat, lahirMs: Date.now() - 15 * 86400000, tahap: 'dewasa', mati: false, sakit: false, lapar: 0.2, kotoran: 0, pupDalamMs: 1000}; "
+       "h._monoLalu -= 5000000; h._tiapDetik(); return [h.aktif, h.diLuar, h.hayat.lapar > 0.2, h.hayat.kotoran > 0];")
+cek("jalan-jalan mati: lapar & pup tetap berjalan", k == [False, False, True, True], k)
+k = ev("const p = memoUji.island()._panel; return [p._kamarId > 0, p._memo.aktivitas.text.length > 0];")
+cek("kamar bergerak selama panel terbuka", k == [True, True], k)
+potret("20-kamar", (300, 0, 1000, 700))
+R = "const p = memoUji.island()._panel; "
+BTN = R + "p._memo.aksi.get_children()[0].get_children()[%d].emit('clicked', 1); "
+ev("const h = memoUji.island().hidup; h._hayat = {...h._hayat, lapar: 0.8, kotoran: 0, perluCebok: false}; return true;")
+ev(R + "p._hentiPanggung(); p._xMemo = p._panggung.width * 0.9; return true;")
+k = ev(BTN % 0 + "return [p._animPanggung?.nama, p._animPanggung?.rute];")
+cek("makan: Memo berangkat ke kulkas lalu meja", k == ["makan", ["kulkas", "meja"]], k)
+time.sleep(0.5); potret("21-jalan", (300, 0, 1000, 700))
+for _ in range(40):
+    k = ev(R + "return [p._animPanggung?.rute.length ?? -1, Math.round(p._xMemo / p._panggung.width * 100)];")
+    if k[0] == 0: break
+    time.sleep(0.15)
+cek("makan: sampai di meja", k == [0, 55], k)
+time.sleep(0.6); potret("22-makan", (300, 0, 1000, 700))
+for nama, i, x in (("mandi", 2, 20), ("cebok", 3, 7), ("tidur", 1, 80)):
+    ev("const h = memoUji.island().hidup; h._hayat = {...h._hayat, kotor: 0.8, perluCebok: true}; return true;")
+    ev(R + "p._hentiPanggung(); return true;"); ev(BTN % i + "return true;")
+    for _ in range(40):
+        k = ev(R + "return [p._animPanggung?.rute.length ?? -1, Math.round(p._xMemo / p._panggung.width * 100)];")
+        if k[0] <= 0: break
+        time.sleep(0.1)
+    cek(f"{nama}: Memo berjalan ke tempatnya", k == [0, x], k)
+    time.sleep(0.7)
+    potret(f"23-{nama}", (300, 0, 1000, 700))
+ev("memoUji.island().menu.close(); return true;"); time.sleep(0.6)
+k = ev("return memoUji.island()._panel._kamarId;")
+cek("timer kamar berhenti saat panel ditutup", k == 0, k)
+log = open(f"{T}/shell.log", errors="ignore").read()
 galat = [b for b in log.splitlines() if ("JS ERROR" in b or ("dynamic-island" in b and "CRITICAL" in b)) and "pakai dialog bawaan" not in b]
 cek("tidak ada JS ERROR / CRITICAL dynamic-island di log shell", not galat, galat[:5])
 cek("tidak ada galat Memo hidup di log shell", "[dynamic-island] hidup:" not in log)

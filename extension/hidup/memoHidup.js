@@ -614,13 +614,11 @@ export class MemoHidup {
 
     _tiapDetik() {
         this._detik++;
-        // Hayat hanya berjalan selama jalan-jalan nyala & kamu login: waktu
+        // Hayat berjalan selama kamu login, juga saat jalan-jalan mati: waktu
         // monotonic tidak menghitung suspend, dan dijepit 5 dtk.
         const kini = GLib.get_monotonic_time();
         const dt = Math.min(5000, Math.max(0, (kini - this._monoLalu) / 1000));
         this._monoLalu = kini;
-        if (!this._aktif)
-            return;
         this._majukanHayat(dt);
         if (this._makamData && this._makamData.sampaiMs <= Date.now()) {
             this._makamData = null;
@@ -643,11 +641,11 @@ export class MemoHidup {
                 this._pikiran = diIsland(this._pikiran, { dtMs: dt, jam: new Date().getHours() });
             if (this._detik % SIMPAN_TIAP_S === 0)
                 this.simpan();
-            if (this._island.bolehKeluar())
+            if (this._aktif && this._island.bolehKeluar())
                 this._keluar();
             return;
         }
-        if (this._antrean[0]?.jenis === 'pulang')
+        if (!this._aktif || this._antrean[0]?.jenis === 'pulang')
             return;
         const persepsi = this._persepsi();
         this._peta = petaDari(persepsi, UKURAN);

@@ -25,11 +25,11 @@ import { P as P_ATRAKSI, bingkai as bingkaiAtraksi, lamaAtraksi, rencanaPerawata
 import { gambarKotoran, gambarMakanan, gambarMemo, gambarPiksel, gambarTelur } from './hidup/gambarMemo.js';
 import { PINTASAN_BAWAAN, bacaPintasan, jalurPenuh } from './pintasanPola.js';
 import { t } from './bahasa.js';
+import { RUTE_RAWAT, TEMPAT, adeganKamar, jalan } from './hidup/diKamar.js';
 import { PemakaianTab } from './pemakaianTab.js';
 import { teksTanggal } from './indikatorSistem.js';
 import { bacaData, tulisData, kosongData, tambahHabit, catatHabit, streakHabit, gridHabit, tambahJourney, fokuskanJourney, selesaikanLangkah, persenJourney, statusTenggat, habitJatuhTempo, jamSah, namaBerkasAman, mdJourney, mdHabits, mdHarian, mdIcs, csvHabit, tambahCeklis, selesaikanCeklis, bawaCeklis, ceklisHari, terapkanHarianObsidian, terapkanJourneyObsidian } from './habitPola.js';
-import { langkahRumah, skorKebutuhan, MODE, AKTIVITAS, serahkan } from './hidup/rumah.js';
-import { deskripsiAktivitas } from './hidup/rumah-aktivitas.js';
+import { skorKebutuhan, AKTIVITAS, } from './hidup/rumah.js';
 
 const SHM = GLib.getenv('MEMO_SHM') || '/dev/shm';
 const KONFIG = () => `${GLib.get_user_config_dir()}/memo`;
@@ -455,6 +455,8 @@ export class PanelMemo {
 
     pilihTab(id) {
         this._tab = id;
+        if (id === 'beranda')
+            this._mulaiKamar();
         if (id === 'beranda' && this._store)
             GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
                 this.segarkan();
@@ -529,7 +531,12 @@ export class PanelMemo {
         // di sini, bukan di desktop.
         const panggung = new St.DrawingArea({ x_expand: true, y_expand: true, height: 200, reactive: false });
         panggung.connect('repaint', () => this._gambarPanggung(panggung));
-        panggung.connect('destroy', () => this._hentiPanggung());
+        panggung.connect('destroy', () => {
+            this._hentiPanggung();
+            if (this._kamarId)
+                GLib.source_remove(this._kamarId);
+            this._kamarId = 0;
+        });
         wadahWajah.add_child(panggung);
         this._panggung = panggung;
         const status = labelBungkus('', 'memo-judul-nama');
@@ -656,16 +663,86 @@ export class PanelMemo {
 
     // --- Panggung Memo di Beranda ----------------------------------------
 
+    // Kamar digerakkan hanya selama terlihat; timernya berhenti sendiri.
+    _mulaiKamar() {
+        if (this._kamarId)
+            return;
+        this._kamarId = GLib.timeout_add(GLib.PRIORITY_LOW, 125, () => {
+            if (this._tab !== 'beranda' || !this._island.menu.isOpen) {
+                this._kamarId = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            if (!this._animPanggung && this._island.hidup?.hayat) {
+                this._langkahMemo(this._adegan(this._panggung.width).x, 1 / 8);
+                this._panggung.queue_repaint();
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    // Geser Memo satu langkah ke `tujuan` (px); true bila sudah sampai.
+    _langkahMemo(tujuan, dt) {
+        const r = jalan(this._xMemo ?? tujuan, tujuan, dt);
+        this._arah = r.sampai ? 0 : Math.sign(tujuan - r.x);
+        this._xMemo = r.x;
+        return r.sampai;
+    }
+
+    _adegan(l) {
+        const h = this._island.hidup;
+        const hy = h.hayat;
+        return adeganKamar(GLib.get_monotonic_time() / 1e6, l, { lapar: hy.lapar, kotor: hy.kotor,
+            kotoran: hy.kotoran, sakit: hy.sakit, tidur: h.kegiatan === 'tidur' });
+    }
+
+    // Pelengkap adegan, kotak piksel seperti perabotnya.
+    _gambarBenda(cr, a, x, lantai) {
+        const kotak = (dx, dy, w, h, r, g, b) => {
+            cr.setSourceRGB(r / 255, g / 255, b / 255);
+            cr.rectangle(Math.round(x + dx), Math.round(lantai + dy), w, h);
+            cr.fill();
+        };
+        const f = Math.floor(GLib.get_monotonic_time() / 250000);
+        if (a.nama === 'tidur') {
+            for (let i = 0; i < 1 + f % 3; i++) {
+                const dx = 46 + i * 16, dy = -150 - i * 18;
+                kotak(dx, dy, 12, 3, 236, 239, 247);
+                kotak(dx + 4, dy + 3, 4, 3, 236, 239, 247);
+                kotak(dx, dy + 6, 12, 3, 236, 239, 247);
+            }
+        } else if (a.nama === 'bola') {
+            const naik = [0, 22, 36, 22][f % 4];
+            kotak(62, -16 - naik, 16, 16, 255, 123, 115);
+            kotak(66, -12 - naik, 5, 5, 255, 230, 225);
+        } else if (a.nama === 'siram') {
+            kotak(44, -52, 22, 16, 140, 160, 190);
+            kotak(66, -48, 10, 5, 140, 160, 190);
+            for (let i = 0; i < 3; i++)
+                kotak(76 + i * 5, -40 + ((f + i) % 4) * 8, 4, 6, 100, 170, 255);
+        } else if (a.nama === 'lapar') {
+            kotak(44, -158, 52, 40, 236, 239, 247);
+            kotak(40, -112, 8, 8, 236, 239, 247);
+            kotak(58, -142, 24, 14, 255, 179, 71);
+            kotak(62, -148, 16, 6, 210, 140, 60);
+        }
+    }
+
     _mainPanggung(nama, opsi = {}) {
         this._hentiPanggung();
         const lama = { makan: 24, obat: 20 }[nama];
         const rencana = lama ? null : rencanaPerawatan(nama, { x: 0, y: 0 }, { lamaTidur: 48 });
-        this._animPanggung = { nama, f: 0, n: lama ?? lamaAtraksi(rencana), rencana, ekspresi: null, ...opsi };
+        this._animPanggung = { nama, f: 0, n: lama ?? lamaAtraksi(rencana), rencana, ekspresi: null,
+            rute: [...RUTE_RAWAT[nama] ?? []], ...opsi };
         this._animId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.round(1000 / 12), () => {
             const a = this._animPanggung;
             if (!a)
                 return GLib.SOURCE_REMOVE;
-            a.f++;
+            if (a.rute.length) {
+                if (this._langkahMemo(TEMPAT[a.rute[0]] * this._panggung.width, 1 / 12))
+                    a.rute.shift();
+            } else {
+                a.f++;
+            }
             this._panggung.queue_repaint();
             if (a.f < a.n)
                 return GLib.SOURCE_CONTINUE;
@@ -707,19 +784,51 @@ export class PanelMemo {
         kotak(0, 0, l, lantai, [34, 38, 70]);
         kotak(0, lantai, l, 6, [107, 74, 54]);
         kotak(0, lantai + 6, l, t - lantai - 6, [74, 52, 40]);
-        const jx = l * 0.2, jy = 36;
-        kotak(jx, jy, 88, 72, [107, 74, 54]);
-        kotak(jx + 6, jy + 6, 76, 60, [12, 18, 48]);
-        kotak(jx + 56, jy + 16, 12, 12, [236, 239, 247]);
-        const bx = l * 0.68;
-        kotak(bx, lantai - 34, 118, 34, [123, 107, 208]);
-        kotak(bx, lantai - 44, 118, 10, [236, 239, 247]);
-        kotak(bx + 112, lantai - 60, 10, 60, [107, 74, 54]);
-        const px = l * 0.08;
+        const jx = l * TEMPAT.jendela - 78, jy = 30;
+        kotak(jx, jy, 70, 62, [107, 74, 54]);
+        kotak(jx + 6, jy + 6, 58, 50, [12, 18, 48]);
+        kotak(jx + 40, jy + 14, 12, 12, [236, 239, 247]);
+        // WC: tangki, dudukan, kaki.
+        const wx = l * TEMPAT.wc;
+        kotak(wx - 28, lantai - 62, 18, 40, [214, 220, 232]);
+        kotak(wx - 14, lantai - 26, 38, 8, [236, 239, 247]);
+        kotak(wx - 6, lantai - 18, 22, 18, [214, 220, 232]);
+        // Kulkas dua pintu.
+        const fx = l * TEMPAT.kulkas;
+        kotak(fx - 26, lantai - 104, 52, 104, [170, 190, 205]);
+        kotak(fx - 22, lantai - 100, 44, 32, [205, 220, 232]);
+        kotak(fx - 22, lantai - 64, 44, 60, [205, 220, 232]);
+        kotak(fx + 12, lantai - 92, 5, 16, [90, 105, 125]);
+        kotak(fx + 12, lantai - 56, 5, 24, [90, 105, 125]);
+        // Kasur.
+        const bx = l * TEMPAT.kasur - 74;
+        kotak(bx, lantai - 34, 148, 34, [123, 107, 208]);
+        kotak(bx, lantai - 44, 148, 10, [236, 239, 247]);
+        kotak(bx + 142, lantai - 62, 10, 62, [107, 74, 54]);
+        const px = l * TEMPAT.pot - 14;
         kotak(px, lantai - 20, 28, 20, [184, 98, 70]);
         kotak(px + 10, lantai - 44, 8, 24, [47, 150, 92]);
         kotak(px, lantai - 38, 10, 8, [63, 190, 118]);
         kotak(px + 18, lantai - 52, 10, 8, [63, 190, 118]);
+    }
+
+    // Perabot di depan Memo: dinding bak mandi dan meja makan.
+    _gambarDepan(cr, l, t) {
+        const kotak = (x, y, w, h, [r, g, b]) => {
+            cr.setSourceRGB(r / 255, g / 255, b / 255);
+            cr.rectangle(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+            cr.fill();
+        };
+        const lantai = t - 26;
+        const bx = l * TEMPAT.bak;
+        kotak(bx - 70, lantai - 32, 140, 8, [236, 239, 247]);
+        kotak(bx - 64, lantai - 24, 128, 18, [150, 200, 225]);
+        kotak(bx - 56, lantai - 6, 10, 6, [214, 220, 232]);
+        kotak(bx + 46, lantai - 6, 10, 6, [214, 220, 232]);
+        const mx = l * TEMPAT.meja;
+        kotak(mx - 60, lantai - 26, 120, 8, [150, 104, 70]);
+        kotak(mx - 50, lantai - 18, 8, 18, [107, 74, 54]);
+        kotak(mx + 42, lantai - 18, 8, 18, [107, 74, 54]);
     }
 
     _gambarPanggung(area) {
@@ -736,7 +845,7 @@ export class PanelMemo {
             const cx = Math.round(l / 2 / s), lantai = Math.round((t - 26) / s);
             this._gambarOrnamen(cr, l / s, t / s);
             for (let i = 0; i < Math.min(3, hy.kotoran ?? 0); i++)
-                gambarKotoran(cr, cx + 110 + i * 34, lantai);
+                gambarKotoran(cr, Math.round((l * 0.64 + i * 30) / s), lantai);
             if (hy.tahap === 'telur') {
                 gambarTelur(cr, cx, lantai, hy.avatar.warna);
                 return;
@@ -745,15 +854,31 @@ export class PanelMemo {
                 ukuran: tahapPada(hy, Date.now()).ukuran, kotor: hy.kotor, t: GLib.get_monotonic_time() / 1e6,
                 ekspresi: hy.sakit ? 'sakit' : h.kegiatan === 'tidur' ? 'tidur' : 'netral' };
             const a = this._animPanggung;
-            if (!a) {
-                gambarMemo(cr, cx, lantai, rupa);
+            const d = this._adegan(l);
+            this._xMemo ??= d.x;
+            const x = Math.round(this._xMemo / s);
+            const jalanKe = a ? (a.rute.length ? this._arah : 0)
+                : Math.abs(d.x - this._xMemo) > 1 ? Math.sign(d.x - this._xMemo) : 0;
+            const tempat = a ? RUTE_RAWAT[a.nama]?.at(-1) : null;
+            // Tinggi dudukan/kasur di tempat tujuan rawat.
+            const naik = { kasur: 40, bak: 12, wc: 24, meja: 16 }[tempat] ?? 0;
+            const y = Math.round(lantai - (a ? naik : d.naik) / s);
+            if (jalanKe) {
+                const loncat = Math.abs(Math.sin(rupa.t * 10)) * 8;
+                gambarMemo(cr, x, Math.round(lantai - loncat), { ...rupa, gaze: [jalanKe * 0.8, 0] });
+                // Dari kulkas ke meja, makanannya dibawa.
+                if (a?.nama === 'makan' && a.rute.length === 1)
+                    gambarMakanan(cr, x + jalanKe * 66, lantai - 34, a.jenis);
+            } else if (!a) {
+                gambarMemo(cr, x, y, { ...rupa, ekspresi: d.ekspresi, gaze: d.gaze, sy: d.sy, rz: d.rz });
+                this._gambarBenda(cr, d, x, y);
             } else if (a.rencana) {
                 const b = bingkaiAtraksi(a.rencana, Math.min(a.f, a.n - 1));
                 if (b.ekspresi)
                     a.ekspresi = b.ekspresi;
                 const badan = b.badan ?? { x: 0, y: 0, rz: 0, sy: 1 };
                 cr.save();
-                cr.translate(cx, lantai);
+                cr.translate(x, y);
                 gambarMemo(cr, badan.x, badan.y, { ...rupa, ekspresi: a.ekspresi ?? rupa.ekspresi, rz: badan.rz, sy: badan.sy,
                     gaze: b.mata ?? [0, 0], kotor: a.nama === 'mandi' ? 0 : rupa.kotor });
                 // Properti atraksi berkisi P dengan poros di kaki (0, 0).
@@ -761,15 +886,21 @@ export class PanelMemo {
                 cr.restore();
             } else if (a.nama === 'makan') {
                 const k = a.f;
-                gambarMakanan(cr, cx + 66, Math.round(lantai - 100 + Math.min(1, k / 8) * (100 - 4 * P_ATRAKSI)), a.jenis);
-                gambarMemo(cr, cx, lantai, { ...rupa, ekspresi: k > 8 ? 'senang' : 'mendengar', sy: k > 8 && k % 2 ? 0.92 : 1, gaze: [0.6, 0.5] });
+                gambarMemo(cr, x, y, { ...rupa, ekspresi: k > 8 ? 'senang' : 'mendengar', sy: k > 8 && k % 2 ? 0.92 : 1, gaze: [0.6, 0.5] });
             } else if (a.nama === 'obat') {
                 const k = a.f;
-                gambarMemo(cr, cx, lantai, { ...rupa, ekspresi: k > 8 ? 'senang' : 'sakit', sy: k === 9 ? 1.1 : 1 });
+                gambarMemo(cr, x, y, { ...rupa, ekspresi: k > 8 ? 'senang' : 'sakit', sy: k === 9 ? 1.1 : 1 });
                 cr.setSourceRGB(1, 0.48, 0.45);
-                const y = Math.round(lantai - 130 + Math.min(1, k / 8) * 70);
-                cr.rectangle(cx - 6, y, 12, 6);
+                const py = Math.round(y - 130 + Math.min(1, a.f / 8) * 70);
+                cr.rectangle(x - 6, py, 12, 6);
                 cr.fill();
+            }
+            cr.scale(1 / s, 1 / s);
+            this._gambarDepan(cr, l, t);
+            // Makanan di atas meja, makin lama makin habis lalu hilang.
+            if (a?.nama === 'makan' && !a.rute.length && a.f < a.n - 6) {
+                cr.scale(s, s);
+                gambarMakanan(cr, x + 56, Math.round((t - 26 - 26) / s) - 4 * P_ATRAKSI, a.jenis);
             }
         } finally {
             cr.$dispose();
@@ -794,8 +925,8 @@ export class PanelMemo {
                 : 'Kenalan dulu: nama, jenis kelamin, rupa Memo di Studio');
         }
         m.status.text = !h ? t('memo: -') : hy?.tahap === 'telur' ? `${nama}: ${t('telur')}, ${t('klik untuk menetas')}`
-            : hy?.sakit ? `${nama}: ${t('sakit!')}` : !h.aktif ? `${nama}: ${t('jalan-jalan mati')}`
-            : `${nama} · ${t(hy?.tahap ?? '')} · ${!h.diLuar ? t('di island') : t(KATA_KEGIATAN[h.kegiatan] ?? h.kegiatan)}`;
+            : hy?.sakit ? `${nama}: ${t('sakit!')}`
+            : `${nama} · ${t(hy?.tahap ?? '')} · ${!h.diLuar ? t('di rumah') : t(KATA_KEGIATAN[h.kegiatan] ?? h.kegiatan)}`;
         const k = h?.kebutuhan ?? {};
         for (const [nama, b] of Object.entries(m.batang))
             b.nilai = k[nama] ?? 0;
@@ -806,11 +937,8 @@ export class PanelMemo {
             m.jalan.remove_style_class_name('memo-btn-aktif');
         // Aktivitas rumah + kebahagiaan.
         if (m.aktivitas && h) {
-            const jam = new Date().getHours();
-            const persepsi = { jam, jendelaBaru: false, jendelaVideo: false, bosan: (k.bosan ?? 0) > 0.6, yangDijalani: false };
-            const state = serahkan({ mode: MODE.RM1, kebutuhan: { energi: k.energi ?? 0.8, bosan: k.bosan ?? 0, penasaran: k.penasaran ?? 0, rindunya: k.rindu ?? 0, lapar: k.lapar ?? 0, kotoran: k.kotor ?? 0, pupDalam: 0 }, sifat: h.sifat ?? { penasaran: 0.7, malas: 0.5, iseng: 0.4, manja: 0.6 }, umurTahp: 12 });
-            const langkah = langkahRumah(state, persepsi);
-            m.aktivitas.text = t(deskripsiAktivitas(langkah.aktivitas));
+            m.aktivitas.text = h.diLuar || hy.tahap === 'telur' ? ''
+                : t(this._adegan(this._panggung.width).teks);
             const skor = skorKebutuhan({ lapar: k.lapar ?? 0, kotor: k.kotor ?? 0, energi: k.energi ?? 0, bosan: k.bosan ?? 0 });
             m.kebahagiaan.text = t('kebahagiaan');
             this._skor = skor;

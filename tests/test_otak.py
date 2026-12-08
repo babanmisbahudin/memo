@@ -4,6 +4,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "bin"))
 import os, tempfile
 _tmp = tempfile.mkdtemp()
 os.environ["XDG_STATE_HOME"] = _tmp
+os.environ["XDG_CONFIG_HOME"] = _tmp   # tanpa ini kunci Google asli terbaca dan Gemini sungguhan dipanggil
 os.environ["MEMO_SHM"] = _tmp
 os.environ["AI_PENGETAHUAN_DB"] = os.path.join(_tmp, "tidak-ada.db")   # jangan sentuh basis pengetahuan asli
 import otak
