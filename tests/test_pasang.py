@@ -83,6 +83,8 @@ cek("opencode edit dihitung", hook_pola.hitung_diff("edit", {"filePath": "/a/x.t
 cek("opencode label bash", hook_pola.label_alat("bash", {"command": "bun test"}) == "Bash: bun test")
 cek("opencode label read", hook_pola.label_alat("read", {"filePath": "/a/b/c.md"}) == "Read c.md")
 cek("plugin memuat jalur hook", str(BIN / "memo-hook.py") in pasang.PLUGIN_JS % json.dumps(pasang.HOOK))
+# OpenCode 2.x menolak plugin tanpa export default {id, setup}.
+cek("plugin format 2.x", "export default { id: 'memo', setup, server };" in pasang.PLUGIN_JS)
 
 # Sambutan: autostart Memo, hallo-baban disembunyikan (bukan dihapus), extension
 # lama dinonaktifkan; --lepas mengembalikan semuanya. gnome-extensions dipalsukan.

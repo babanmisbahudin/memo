@@ -194,7 +194,8 @@ function teruskan(hook_event_name, payload) {
   } catch {}
 }
 
-export const MemoPlugin = async ({ directory } = {}) => ({
+// OpenCode 1.x membaca `server`.
+const server = async ({ directory } = {}) => ({
   event: async ({ event }) => {
     const nama = PETA[event?.type];
     if (!nama) return;
@@ -214,6 +215,52 @@ export const MemoPlugin = async ({ directory } = {}) => ({
       tool_name: typeof input?.tool === 'string' ? input.tool : '', tool_input: input?.args ?? null });
   },
 });
+
+// OpenCode 2.x membaca `setup`: hook dan nama event-nya berbeda dari 1.x.
+const PETA_V2 = {
+  'session.created': 'SessionStart',
+  'session.execution.succeeded': 'Stop',
+  'session.execution.interrupted': 'Stop',
+  'session.execution.failed': 'StopFailure',
+  'session.deleted': 'SessionEnd',
+};
+
+async function setup(ctx) {
+  const cwd = ctx.location?.directory ?? ctx.directory ?? '';
+  const sesi = new Set(); // sesi yang pernah lewat hook instance ini
+  const alat = (nama) => (e) => {
+    sesi.add(e?.sessionID);
+    teruskan(nama, { session_id: e?.sessionID || '', cwd, tool_name: e?.tool || '', tool_input: e?.input ?? null });
+  };
+  const daftar = [
+    await ctx.tool?.hook?.('execute.before', alat('PreToolUse')),
+    await ctx.tool?.hook?.('execute.after', alat('PostToolUse')),
+    await ctx.session?.hook?.('prompt', (e) => {
+      sesi.add(e?.sessionID);
+      teruskan('UserPromptSubmit', { session_id: e?.sessionID || '', cwd, prompt: (e?.prompt?.text || '').slice(0, 500) });
+    }),
+  ];
+  const henti = new AbortController();
+  // Sengaja tidak di-await: aliran event hidup selama plugin hidup.
+  (async () => {
+    try {
+      for await (const e of ctx.event?.subscribe?.({ signal: henti.signal }) ?? []) {
+        const nama = PETA_V2[e?.type];
+        const asal = e?.location?.directory ?? e?.data?.location?.directory;
+        // Tiap folder proyek memuat plugin sendiri; abaikan event milik folder lain.
+        // Event tanpa folder hanya diteruskan oleh instance yang mengenal sesinya.
+        if (!nama || (asal ? asal !== cwd : !sesi.has(e.data?.sessionID))) continue;
+        teruskan(nama, { session_id: e.data?.sessionID || '', cwd });
+      }
+    } catch {}
+  })();
+  return async () => {
+    henti.abort();
+    await Promise.allSettled(daftar.map((d) => d?.dispose?.()));
+  };
+}
+
+export default { id: 'memo', setup, server };
 """
 
 
