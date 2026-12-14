@@ -26,6 +26,7 @@ adalah fitur tambahan yang bisa dipasang sesuai kebutuhan.
 | Memo hidup | `extension/hidup/` — Memo keluar dari island, hidup di desktop ala NPC (lompat, ngintip, sifat; atraksi: ayunan, gelantungan, terjun payung, naik mobil) | [memo-hidup.md](docs/memo-hidup.md) |
 | Island & panel CRT | `extension/crt.js`, `widgetCrt.js` — island & panel gaya layar mini CRT: beranda, riwayat, chat, atur, pintasan | [island-crt.md](docs/island-crt.md) |
 | Ceklis harian | `extension/targetPola.js` — daftar tugas lokal; tugas belum selesai dibawa ke hari berikutnya | [spesifikasi produktivitas](docs/superpowers/specs/2026-10-19-siklus-hidup-design.md) |
+| Pantau | `bin/pantau_*.py` — memeriksa situs/server (http, tcp, mount, docker, disk), memberi kabar saat turun/pulih, AI menjelaskan penyebabnya (lokal atau API cloud opsional); jalan di `memo-integrasi` | [pantau.md](docs/pantau.md) |
 | Layar login & kunci | `login/` — pemandangan piksel menurut jam (pagi/siang/sore/malam) + kartu sandi CRT; tema GDM + extension `memo-kunci@local` | [layar-login.md](docs/layar-login.md) |
 
 ## Arah pengembangan
