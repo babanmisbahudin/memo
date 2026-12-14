@@ -29,7 +29,9 @@ cek("rapikan bawaan musiman", rapikan(None) == {"outfit": "musiman"})
 cek("rapikan menolak asing", rapikan({"outfit": "xx"}) == {"outfit": "musiman"})
 cek("rapikan menerima id", rapikan({"outfit": "senja"}) == {"outfit": "senja"})
 
-cek("tujuh event", len(EVENT) == 7 and {"bayar", "pesan"} <= set(EVENT))
+cek("delapan event", len(EVENT) == 8 and {"bayar", "pesan", "tepuk"} <= set(EVENT))
+cek("tepuk jatuh ke bunyi tema complete", jatuh_ke("tepuk") == "complete")
+cek("tepuk kustom tiga format", nama_kustom("tepuk") == ["tepuk.wav", "tepuk.mp3", "tepuk.ogg"])
 cek("kustom tiga format", nama_kustom("finish") == ["finish.wav", "finish.mp3", "finish.ogg"])
 cek("jatuh finish complete", jatuh_ke("finish") == "complete")
 cek("event asing None", cari_berkas("xx", "/tmp") is None)
@@ -38,6 +40,8 @@ with tempfile.TemporaryDirectory() as d:
     open(os.path.join(d, "approval.mp3"), "w").write("x")
     cek("mp3 kustom ketemu", (cari_berkas("approval", d) or "").endswith("approval.mp3"))
     cek("event lain tetap None", cari_berkas("finish", d) is None)
+    open(os.path.join(d, "tepuk.wav"), "w").write("x")
+    cek("tepuk.wav kustom ketemu", (cari_berkas("tepuk", d) or "").endswith("tepuk.wav"))
 
 import tempfile as _tf
 from bunyi_pola import bisu

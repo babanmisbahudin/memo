@@ -5,14 +5,14 @@ sendiri (finish.wav, approval.mp3, ...). Di Memo mekanismenya sama:
 `~/.config/memo/suara/<event>.<wav|mp3|ogg>` menimpa bawaan; kalau tidak
 ada, jatuh ke bunyi tema sistem via canberra.
 
-Event yang dikenal: sapa, finish, approval, error, lampir, bayar, pesan.
+Event yang dikenal: sapa, finish, approval, error, lampir, bayar, pesan, tepuk.
 Pemutarannya ada di memo-bunyi.py; di sini hanya pemetaannya supaya bisa
 diuji tanpa speaker.
 """
 
 import os
 
-EVENT = ("sapa", "finish", "approval", "error", "lampir", "bayar", "pesan")
+EVENT = ("sapa", "finish", "approval", "error", "lampir", "bayar", "pesan", "tepuk")
 
 # Berkas yang dicari di direktori suara pengguna, sesuai urutan.
 CARI = ("{event}.wav", "{event}.mp3", "{event}.ogg")
@@ -26,6 +26,7 @@ JATUH = {
     "lampir": "dialog-information",
     "bayar": "complete",
     "pesan": "message-new-instant",
+    "tepuk": "complete",
 }
 
 EKSTENSI = (".wav", ".mp3", ".ogg")
