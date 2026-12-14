@@ -25,9 +25,11 @@ import time
 AKAR = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(AKAR))
 import integrasi  # noqa: E402
+import pantau_jalan  # noqa: E402
 import plugin_pola  # noqa: E402
 
 INTERVAL_PILL = 300.0
+JEDA_PANTAU = 10.0      # selang terkecil pemeriksaan pantau (lihat pantau_pola.TIAP_MIN)
 FOLDER_KEADAAN = pathlib.Path(os.environ.get("XDG_STATE_HOME") or pathlib.Path.home() / ".local" / "state") / "memo"
 
 
@@ -47,6 +49,28 @@ def simpan_keadaan(id_plugin, d):
         os.replace(tmp, FOLDER_KEADAAN / f"{id_plugin}.json")
     except OSError:
         pass
+
+
+def buat_pantau():
+    """Pantau situs/server (lihat docs/pantau.md). Galat di sini tidak boleh mematikan daemon."""
+    try:
+        dasar = os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config"
+        return pantau_jalan.Pantau(pathlib.Path(dasar) / "memo" / "pantau.json",
+                                   FOLDER_KEADAAN / "pantau.db", plugin_pola.kabarkan)
+    except Exception as e:  # noqa: BLE001
+        print(f"pantau tidak aktif: {e}", file=sys.stderr)
+        return None
+
+
+def putaran_pantau(pantau, **kw):
+    """Satu putaran pantau, mengembalikan pill-nya atau None bila pantau galat."""
+    if pantau is None:
+        return None
+    try:
+        return pantau.putaran(**kw)
+    except Exception as e:  # noqa: BLE001
+        print(f"pantau: {e}", file=sys.stderr)
+        return None
 
 
 def periksa_plugin(plugin, beri_tahu=True):
@@ -96,15 +120,25 @@ def main(argv=None):
         print(f"plugin tak ditemukan atau tanpa perintah: {id_plugin}", file=sys.stderr)
         return 1
 
+    pantau = buat_pantau()
+
     if args.status or args.sekali:
-        pills = integrasi.kumpulkan() + [x for x in (periksa_plugin(p, False) for p in plugins) if x]
+        pill_pantau = putaran_pantau(pantau, paksa=True, beri_tahu=False)
+        pills = (integrasi.kumpulkan() + [x for x in (periksa_plugin(p, False) for p in plugins) if x]
+                 + ([pill_pantau] if pill_pantau else []))
         integrasi.tulis(pills)
         for x in pills:
             print(f"{'●' if x['aktif'] else '○'} {x['judul']}: {x['sub']}")
+        if pantau:
+            for nama, (ok, alasan) in pantau.hasil.items():
+                print(f"    {'✓' if ok else '✗'} {nama}: {alasan}")
         return 0
 
     jeda = min([getattr(p, "INTERVAL", INTERVAL_PILL) for p in plugins] + [INTERVAL_PILL])
+    if pantau:
+        jeda = min(jeda, JEDA_PANTAU)
     bawaan, dari_plugin, berikut = [], {}, {}
+    pill_pantau = None
     terakhir_pill = 0.0
     try:
         while True:
@@ -116,7 +150,9 @@ def main(argv=None):
                 if sekarang >= berikut.get(p.ID, 0):
                     dari_plugin[p.ID] = periksa_plugin(p)
                     berikut[p.ID] = sekarang + getattr(p, "INTERVAL", INTERVAL_PILL)
-            integrasi.tulis(bawaan + [x for x in dari_plugin.values() if x])
+            pill_pantau = putaran_pantau(pantau) or pill_pantau
+            integrasi.tulis(bawaan + [x for x in dari_plugin.values() if x]
+                            + ([pill_pantau] if pill_pantau else []))
             time.sleep(jeda)
     except KeyboardInterrupt:
         pass
