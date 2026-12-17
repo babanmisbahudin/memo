@@ -6,6 +6,8 @@
 export const KOIN_HABIT = 10;      // per kebiasaan yang ditandai selesai
 export const KOIN_LANGKAH = 5;     // per langkah journey yang selesai
 export const KOIN_TUGAS = 5;       // per tugas "hari ini" yang selesai
+// Upah merawat Memo. Pemanggil hanya membayar bila perawatannya memang dibutuhkan.
+export const KOIN_RAWAT = { kotoran: 2, cebok: 3, mandi: 5, makan: 2, obat: 5 };
 export const HARI_GRID = 30;
 
 const RE_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
@@ -177,6 +179,11 @@ export function selesaikanLangkah(d, journeyId, langkahId, selesai = true) {
             langkah: x.langkah.map(y => (y.id === langkahId ? { ...y, selesai, dibayar: y.dibayar || selesai } : y)),
         })),
     };
+}
+
+export function upahRawat(d, jenis) {
+    sahData(d);
+    return { ...d, koin: d.koin + (KOIN_RAWAT[jenis] ?? 0) };
 }
 
 // Memotong koin untuk membuka item Studio; null bila koinnya kurang.

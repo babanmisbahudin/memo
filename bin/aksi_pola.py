@@ -283,6 +283,10 @@ def pahami(teks, home=None):
     if m:
         return _situs(m.group(1)) or _google(m.group(1))
 
+    # "buka youtubenya" / "buka youtube nya" (hasil transkrip suara).
+    tanpa_nya = re.sub(r" ?nya$", "", rest)
+    if tanpa_nya != rest and (tanpa_nya in APLIKASI or tanpa_nya in SITUS or tanpa_nya in FOLDER):
+        rest = tanpa_nya
     if rest in APLIKASI:
         kandidat, label = APLIKASI[rest]
         return {"jenis": "aplikasi", "target": list(kandidat), "label": label}

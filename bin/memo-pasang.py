@@ -4,7 +4,7 @@
   memo-pasang.py claude          hook Claude Code di ~/.claude/settings.json
   memo-pasang.py opencode        plugin di ~/.config/opencode/plugins/memo.js
   memo-pasang.py extension       symlink extension/ ke GNOME Shell (dynamic-island@local)
-  memo-pasang.py layanan         service memo-agen + memo-integrasi (systemd --user)
+  memo-pasang.py layanan         service memo-agen, memo-integrasi, memo-dengar (systemd --user)
   memo-pasang.py sambutan        sambutan Memo saat login + menu daya (ganti hallo-baban)
   memo-pasang.py kunci           layar kunci ala Memo (extension memo-kunci@local dari login/)
   memo-pasang.py status          apa saja yang sudah terpasang
@@ -296,6 +296,9 @@ LAYANAN = {
                           f"/usr/bin/python3 {AKAR / 'memo-agen.py'}"),
     "memo-integrasi.service": ("Memo — pill integrasi + plugin",
                                f"/usr/bin/python3 {AKAR / 'memo-integrasi.py'}"),
+    # faster-whisper hanya ada di .venv repo, bukan di python3 sistem.
+    "memo-dengar.service": ("Memo — mendengar panggilan \"Memo\" (whisper lokal)",
+                            f"/usr/bin/nice -n 5 {AKAR.parent / '.venv/bin/python'} {AKAR / 'memo-dengar.py'}"),
 }
 
 

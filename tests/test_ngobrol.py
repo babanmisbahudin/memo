@@ -107,9 +107,49 @@ _spec = importlib.util.spec_from_file_location("memo_ngobrol", pathlib.Path(__fi
 ng = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ng)
 ng.otak.tanya = lambda q: ("hai juga", "", "google", "", None)
-ng.jawab("halo")
-cek("riwayat chat: pertanyaan lalu jawaban",
-    [(g["peran"], g["teks"]) for g in ng.baca_riwayat()] == [("kamu", "halo"), ("memo", "hai juga")])
+ng.ekspresi = lambda *a: None
+ucapan, dibuka, kendali, shell = [], [], [], []
+ng.ucapkan = ucapan.append
+ng.aksi_laptop.jalankan = lambda a: dibuka.append(a) or (True, f"Siap, {a['label']} dibuka.")
+ng.kendali_laptop.jalankan = lambda a: kendali.append(a) or (True, "Volume 40 persen.")
+ng.jalankan_shell = lambda p: shell.append(p) or (True, "")
+
+
+def giliran(teks, **k):
+    for daftar in (ucapan, dibuka, kendali, shell):
+        daftar.clear()
+    ng.tulis_atomik(ng.BERKAS_RIWAYAT, "[]")
+    ng.jawab(teks, **k)
+    return [(g["peran"], g["teks"]) for g in ng.baca_riwayat()]
+
+
+cek("riwayat chat: pertanyaan lalu jawaban", giliran("halo") == [("kamu", "halo"), ("memo", "hai juga")])
+cek("ketikan dijawab tanpa suara", ucapan == [])
+giliran("halo", suara=True)
+cek("pertanyaan lisan dijawab dengan suara", ucapan == ["hai juga"])
+r = giliran("kecilkan volume", suara=True)
+cek("kendali jalan langsung, tanpa AI", len(kendali) == 1 and r[-1] == ("memo", "Volume 40 persen.") and ucapan == ["Volume 40 persen."])
+giliran("buka youtubenya dong")
+cek("buka jalan langsung", [a["label"] for a in dibuka] == ["YouTube"])
+
+ng.aksi_laptop.jalankan = lambda a: (False, "tidak ketemu")
+cek("nama aplikasi tebakan tidak ketemu -> AI", giliran("buka pintu")[-1] == ("memo", "hai juga"))
+ng.aksi_laptop.jalankan = lambda a: dibuka.append(a) or (True, "Siap.")
+
+# Usulan AI: tanpa klik tidak ada yang jalan, baik ketikan maupun suara.
+diminta = []
+ng.otak.tanya = lambda q: ("Saya hapus", "rm -rf ~/x", "google", "", {"jenis": "url", "target": "https://contoh.test"})
+ng.izin_klien.minta_izin = lambda p: diminta.append(p) or False
+giliran("hapus folder x", suara=True)
+cek("usulan AI minta izin dulu", diminta == ["buka https://contoh.test", "rm -rf ~/x"])
+cek("tanpa klik: tidak ada yang dijalankan", shell == [] and dibuka == [])
+ng.izin_klien.minta_izin = lambda p: True
+giliran("hapus folder x")
+cek("diklik Izinkan: dijalankan sekali", shell == ["rm -rf ~/x"] and len(dibuka) == 1)
+cek("status dibersihkan", not os.path.exists(ng.BERKAS_STATUS) and not os.path.exists(ng.BERKAS_BICARA))
+
+ng.tulis_atomik(ng.BERKAS_SUARA, "halo")
+cek("berkas suara diambil sekali", (ng.ambil(ng.BERKAS_SUARA), ng.ambil(ng.BERKAS_SUARA)) == ("halo", ""))
 
 print(f"\n{lolos} lolos, {gagal} gagal")
 sys.exit(1 if gagal else 0)

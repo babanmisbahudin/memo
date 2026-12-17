@@ -21,6 +21,7 @@ adalah fitur tambahan yang bisa dipasang sesuai kebutuhan.
 | Plugin | sumber kabar tambahan milikmu → notifikasi laptop | [integrasi-agen.md](docs/integrasi-agen.md#plugin) |
 | Ngobrol | `memo-suara` (whisper + otak.py: **AI lokal via llama-server**, dinyalakan/dimatikan dari tombol `ai` di panel; suara lewat `bin/memo`) | [arsitektur.md](docs/arsitektur.md) |
 | Suara | `bin/memo` — edge-tts Gadis + efek "tiny robot" (imut, speaker mungil), cache, cadangan espeak | [suara-memo.md](docs/suara-memo.md) |
+| Dipanggil suara | Sebut "Memo", lalu perintahnya; whisper lokal, sakelar mikrofon di panel | [memo-dengar.md](docs/memo-dengar.md) |
 | Kelola laptop | "buka youtube / terminal / folder memo" dari chat & suara | [kelola-laptop.md](docs/kelola-laptop.md) |
 | Sambutan | `sambutan/` — animasi piksel layar penuh saat login, Log Out, Restart, Power Off, Suspend | [sambutan.md](docs/sambutan.md) |
 | Memo hidup | `extension/hidup/` — Memo keluar dari island, hidup di desktop ala NPC (lompat, ngintip, sifat; atraksi: ayunan, gelantungan, terjun payung, naik mobil) | [memo-hidup.md](docs/memo-hidup.md) |

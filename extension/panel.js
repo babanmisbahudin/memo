@@ -25,6 +25,7 @@ import { P as P_ATRAKSI, bingkai as bingkaiAtraksi, lamaAtraksi, rencanaPerawata
 import { gambarKotoran, gambarMakanan, gambarMemo, gambarPiksel, gambarTelur } from './hidup/gambarMemo.js';
 import { PINTASAN_BAWAAN, bacaPintasan, jalurPenuh } from './pintasanPola.js';
 import { t } from './bahasa.js';
+import { SPRITE } from './gerakPola.js';
 import { RUTE_RAWAT, TEMPAT, adeganKamar, jalan } from './hidup/diKamar.js';
 import { PemakaianTab } from './pemakaianTab.js';
 import { teksTanggal } from './indikatorSistem.js';
@@ -32,6 +33,7 @@ import { bacaData, tulisData, kosongData, tambahHabit, catatHabit, streakHabit, 
 import { skorKebutuhan, AKTIVITAS, } from './hidup/rumah.js';
 
 const SHM = GLib.getenv('MEMO_SHM') || '/dev/shm';
+const KONFIG_DENGAR = `${GLib.get_user_config_dir()}/memo/dengar.json`;
 const KONFIG = () => `${GLib.get_user_config_dir()}/memo`;
 // Slider sifat Memo hidup: [nama, ujung kiri (0), ujung kanan (1)].
 const SIFAT_MEMO = [['penasaran', 'cuek', 'penasaran'], ['aktif', 'malas', 'aktif'],
@@ -389,6 +391,34 @@ export class PanelMemo {
         return this._tombolSistem;
     }
 
+    // Sakelar telinga Memo (bin/memo-dengar.py). Mati = mikrofon dilepas.
+    _bangunMik() {
+        this._ikonMik = new St.Icon({ icon_size: 16, icon_name: 'microphone-disabled-symbolic' });
+        this._tombolMik = new St.Button({ style_class: 'memo-sistem memo-mik', can_focus: true, child: this._ikonMik,
+            visible: false, y_align: Clutter.ActorAlign.CENTER });
+        this._tombolMik.connect('clicked', () => {
+            const nyala = bacaJson(KONFIG_DENGAR)?.aktif !== false;
+            if (tulis(KONFIG_DENGAR, JSON.stringify({ aktif: !nyala })))
+                this._gambarMik(!nyala);
+        });
+        return this._tombolMik;
+    }
+
+    _gambarMik(nyala) {
+        this._ikonMik.icon_name = nyala ? 'audio-input-microphone-symbolic' : 'microphone-disabled-symbolic';
+        this._tombolMik.accessible_name = t(nyala ? 'Memo mendengarkan; klik untuk mematikan mikrofon' : 'Mikrofon Memo mati; klik untuk menyalakan');
+        if (nyala)
+            this._tombolMik.add_style_class_name('memo-mik-nyala');
+        else
+            this._tombolMik.remove_style_class_name('memo-mik-nyala');
+    }
+
+    // Tombol hanya tampil bila layanan memo-dengar ada.
+    segarkanMik(status) {
+        this._tombolMik.visible = !!status;
+        this._gambarMik(status === 'siaga' || status === 'mendengar');
+    }
+
     // Tab teks biasa di kiri; jam, ikon sistem, dan suara di kanan. Warna
     // aktif/nonaktif diatur CSS lewat :checked (lihat .memo-tab-teks).
     _bangunAtas() {
@@ -409,6 +439,7 @@ export class PanelMemo {
             atas.add_child(baris);
         }
         atas.add_child(new St.Widget({ x_expand: true }));
+        atas.add_child(this._bangunMik());
         atas.add_child(this._bangunJam());
         atas.add_child(this._bangunIkonSistem());
         return atas;
@@ -529,7 +560,18 @@ export class PanelMemo {
         // Panggung: badan Memo utuh (warna, aksesori, noda, telur) dan
         // animasi rawat. Panel terbuka = Memo di island, jadi rawat dimainkan
         // di sini, bukan di desktop.
-        const panggung = new St.DrawingArea({ x_expand: true, y_expand: true, height: 200, reactive: false });
+        const panggung = new St.DrawingArea({ x_expand: true, y_expand: true, height: 200, reactive: true });
+        // Kotoran di kamar dibersihkan dengan diklik.
+        panggung.connect('button-press-event', (_a, ev) => {
+            const [ok, x, y] = panggung.transform_stage_point(...ev.get_coords());
+            const n = Math.min(3, this._island.hidup?.hayat.kotoran ?? 0);
+            const kena = ok && y > panggung.height - 70 &&
+                [...Array(n).keys()].some(i => Math.abs(x - this._xKotoran(panggung.width, i) - 12) <= 18);
+            if (!kena)
+                return Clutter.EVENT_PROPAGATE;
+            this._bersihkanKotoran();
+            return Clutter.EVENT_STOP;
+        });
         panggung.connect('repaint', () => this._gambarPanggung(panggung));
         panggung.connect('destroy', () => {
             this._hentiPanggung();
@@ -539,6 +581,31 @@ export class PanelMemo {
         });
         wadahWajah.add_child(panggung);
         this._panggung = panggung;
+        // Saldo koin; diklik membuka Studio (tempat belanjanya).
+        const koin = new St.Button({ style_class: 'memo-koin', can_focus: true, x_align: Clutter.ActorAlign.END });
+        const isiKoin = new St.BoxLayout({ style_class: 'memo-koin-isi' });
+        const ikonKoin = new St.DrawingArea({ width: 15, height: 15, y_align: Clutter.ActorAlign.CENTER });
+        ikonKoin.connect('repaint', () => {
+            const cr = ikonKoin.get_context();
+            try {
+                const { warna, baris } = SPRITE.koin;
+                const n = parseInt(warna.slice(1), 16);
+                cr.setSourceRGB((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+                baris.forEach((b, y) => [...b].forEach((c, x) => {
+                    if (c === '#')
+                        cr.rectangle(x * 3, y * 3, 3, 3);
+                }));
+                cr.fill();
+            } finally {
+                cr.$dispose();
+            }
+        });
+        isiKoin.add_child(ikonKoin);
+        const angkaKoin = new St.Label({ text: '', y_align: Clutter.ActorAlign.CENTER });
+        isiKoin.add_child(angkaKoin);
+        koin.set_child(isiKoin);
+        koin.connect('clicked', () => this._island.bukaStudio());
+        kotak.add_child(koin);
         const status = labelBungkus('', 'memo-judul-nama');
         kotak.add_child(status);
         // Aktivitas rumah di bawah nama.
@@ -584,23 +651,13 @@ export class PanelMemo {
         // Kartu aksi: "rawat" soal kebutuhan Memo, "kontrol" mengatur Memo/AI.
         const aksi = new St.BoxLayout({ vertical: true, style_class: 'memo-kartu memo-kartu-aksi', x_expand: true });
         const rawatAtas = new St.BoxLayout({ style_class: 'memo-baris-tombol' });
-        let makanKe = 0;
-        rawatAtas.add_child(tombol('makan', 'memo-btn-gelap', () => {
-            const jenis = MAKANAN_URUT[makanKe++ % MAKANAN_URUT.length];
-            if (this._island.hidup?.beriMakan(jenis))
-                this._mainPanggung('makan', { jenis });
-            this.segarkanMemo();
-        }));
-        const rawatDi = (nama, aksiFn) => tombol(nama, 'memo-btn-gelap', () => {
-            if (aksiFn(this._island.hidup))
-                this._mainPanggung(nama);
-            this.segarkanMemo();
-        });
-        rawatAtas.add_child(rawatDi('tidur', h => h?.suruhTidur()));
-        rawatAtas.add_child(rawatDi('mandi', h => h?.mandikan()));
-        rawatAtas.add_child(rawatDi('cebok', h => h?.cebok()));
-        rawatAtas.add_child(rawatDi('obat', h => h?.obati()));
+        for (const nama of ['makan', 'tidur', 'mandi', 'cebok', 'obat'])
+            rawatAtas.add_child(tombol(nama, 'memo-btn-gelap', () => this.rawat(nama)));
         aksi.add_child(rawatAtas);
+        // Hanya tampil selagi ada kotoran.
+        const bersih = tombol('bersihkan tai', 'memo-btn-terang', () => this._bersihkanKotoran());
+        bersih.visible = false;
+        aksi.add_child(bersih);
         rawatAtas.layout_manager.homogeneous = true;
         for (const b of rawatAtas.get_children())
             b.x_expand = true;
@@ -624,7 +681,7 @@ export class PanelMemo {
             b.x_expand = true;
 
         const normal = [...kotak.get_children().filter(c => c !== wizard), kebutuhan, aksi];
-        return { kotak, wadahWajah, status, batang, jalan, wizard, judulWizard, tombolStudio, normal, aktivitas, kebahagiaan, kebutuhan, aksi };
+        return { kotak, wadahWajah, angkaKoin, bersih, status, batang, jalan, wizard, judulWizard, tombolStudio, normal, aktivitas, kebahagiaan, kebutuhan, aksi };
     }
 
     // Cincin kebahagiaan (0..1): hijau, kuning, atau merah menurut nilainya.
@@ -724,6 +781,26 @@ export class PanelMemo {
             kotak(58, -142, 24, 14, 255, 179, 71);
             kotak(62, -148, 16, 6, 210, 140, 60);
         }
+    }
+
+    // Satu pintu merawat Memo: tombol di kamar dan perintah lisan/chat.
+    rawat(nama) {
+        const h = this._island.hidup;
+        const opsi = {};
+        let diterima = false;
+        if (nama === 'makan') {
+            this._makanKe ??= 0;
+            opsi.jenis = MAKANAN_URUT[this._makanKe++ % MAKANAN_URUT.length];
+            diterima = h?.beriMakan(opsi.jenis);
+        } else {
+            const aksi = { tidur: 'suruhTidur', mandi: 'mandikan', cebok: 'cebok', obat: 'obati' }[nama];
+            diterima = aksi ? h?.[aksi]() : false;
+        }
+        // Animasi kamar hanya berguna selagi panel terlihat.
+        if (diterima && this._island.menu?.isOpen)
+            this._mainPanggung(nama, opsi);
+        this.segarkanMemo();
+        return !!diterima;
     }
 
     _mainPanggung(nama, opsi = {}) {
@@ -847,7 +924,7 @@ export class PanelMemo {
             const cx = Math.round(l / 2 / s), lantai = Math.round((t - 26) / s);
             this._gambarOrnamen(cr, l / s, t / s);
             for (let i = 0; i < Math.min(3, hy.kotoran ?? 0); i++)
-                gambarKotoran(cr, Math.round((l * 0.64 + i * 30) / s), lantai);
+                gambarKotoran(cr, Math.round(this._xKotoran(l, i) / s), lantai);
             if (hy.tahap === 'telur') {
                 gambarTelur(cr, cx, lantai, hy.avatar.warna);
                 return;
@@ -916,6 +993,20 @@ export class PanelMemo {
     }
 
     // Dipanggil saat tab Beranda dibuka dan tiap detik selama panel terbuka.
+    _xKotoran(lebar, i) {
+        return lebar * 0.64 + i * 30;
+    }
+
+    _bersihkanKotoran() {
+        this._island.hidup?.bersihkanKotoran();
+        this.segarkanMemo();
+    }
+
+    _segarkanKoin(d = this.bacaTargetData()) {
+        if (this._memo?.angkaKoin)
+            this._memo.angkaKoin.text = `${d.koin} ${t('koin')}`;
+    }
+
     segarkanMemo() {
         const h = this._island.hidup;
         const m = this._memo;
@@ -932,6 +1023,8 @@ export class PanelMemo {
             m.judulWizard.text = t(hy.tahap === 'telur' ? 'Memo baru! beri nama & pilih rupanya di Studio'
                 : 'Kenalan dulu: nama, jenis kelamin, rupa Memo di Studio');
         }
+        this._segarkanKoin();
+        m.bersih.visible = (hy?.kotoran ?? 0) > 0;
         m.status.text = !h ? t('memo: -') : hy?.tahap === 'telur' ? `${nama}: ${t('telur')}, ${t('klik untuk menetas')}`
             : hy?.sakit ? `${nama}: ${t('sakit!')}`
             : `${nama} · ${t(hy?.tahap ?? '')} · ${!h.diLuar ? t('di rumah') : t(KATA_KEGIATAN[h.kegiatan] ?? h.kegiatan)}`;
@@ -2082,6 +2175,7 @@ export class PanelMemo {
         this.eksporKalenderCsv(d);
         this._dataOrnamen = d;
         this._panggung?.queue_repaint();
+        this._segarkanKoin(d);
         this.segarkanTarget();
     }
 
@@ -2335,7 +2429,7 @@ export class PanelMemo {
             }
             this._targetJourney.add_child(kartu);
         }
-        this._targetInfo.text = `koin ${d.koin} · tugas & langkah +5, kebiasaan +10 · belanja di Studio Memo`;
+        this._targetInfo.text = `koin ${d.koin} · tugas & langkah +5, kebiasaan +10 · merawat Memo +2–5 · belanja di Studio Memo`;
     }
 
     // Pengingat kebiasaan: island menampilkan kabar saat jam kebiasaan lewat dan belum

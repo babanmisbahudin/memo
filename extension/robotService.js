@@ -25,6 +25,10 @@ const INTERFACE = `
       <arg type="b" direction="out" name="berhasil"/>
       <arg type="s" direction="out" name="nama"/>
     </method>
+    <method name="Rawat">
+      <arg type="s" direction="in" name="nama"/>
+      <arg type="b" direction="out" name="berhasil"/>
+    </method>
     <property name="Expression" type="s" access="read"/>
     <signal name="ExpressionChanged">
       <arg type="s" name="name"/>
@@ -102,6 +106,16 @@ export class RobotService {
         } catch (e) {
             console.error(`[dynamic-island] Buka ${jenis} gagal: ${e}`);
             return [false, ''];
+        }
+    }
+
+    // Merawat Memo lewat perintah lisan/chat (bin/kendali_laptop.py).
+    Rawat(nama) {
+        try {
+            return !!this._controller.rawat(nama);
+        } catch (e) {
+            console.error(`[dynamic-island] Rawat ${nama} gagal: ${e}`);
+            return false;
         }
     }
 

@@ -1935,3 +1935,28 @@
     color: #a9a3d6;
     font-family: monospace;
 }
+
+/* Saldo koin di kartu Memo. */
+.memo-koin {
+    padding: 2px 10px;
+    border-radius: 10px;
+    background-color: rgba(255, 213, 74, 0.14);
+    color: #ffd54a;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.memo-koin-isi {
+    spacing: 6px;
+}
+
+.memo-panel-terang .memo-koin {
+    background-color: #fff3c4;
+    color: #7a5800;
+}
+
+/* --- Telinga Memo (memo-dengar) ---------------------------------------- */
+.memo-tanda-mik { color: rgba(255, 255, 255, 0.45); padding: 0 4px; }
+.memo-tanda-mik-dengar { color: #3fb950; }
+.memo-mik { color: rgba(140, 148, 168, 0.85); }
+.memo-mik-nyala { color: #3fb950; }

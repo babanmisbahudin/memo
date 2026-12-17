@@ -9,14 +9,14 @@ import Meta from 'gi://Meta';
 import Gvc from 'gi://Gvc';
 
 import { RobotFace } from './robotFace.js';
-import { belanja } from './habitPola.js';
+import { belanja, upahRawat } from './habitPola.js';
 import { RobotService } from './robotService.js';
 import { buka as bukaLaptop } from './bukaLaptop.js';
 import { AgenStore, kalimatIsland, namaAgen, tickerSesi } from './agenStore.js';
 import { MemoShortcuts } from './shortcut.js';
 import { MemoHidup } from './hidup/memoHidup.js';
 import { StudioMemo } from './studioDialog.js';
-import { PanelMemo, avatarPiksel } from './panel.js';
+import { PanelMemo, avatarPiksel, bacaTeks } from './panel.js';
 import { Gerak } from './gerak.js';
 import { jalurRepo } from './jalur.js';
 import { LabelPiksel, LatarCrt } from './widgetCrt.js';
@@ -258,12 +258,16 @@ class Island {
         });
 
         this._mini = new St.BoxLayout({ style_class: 'dynamic-island-mini', y_align: Clutter.ActorAlign.CENTER });
+        // Tanda mikrofon siaga, supaya selalu terlihat kapan Memo mendengarkan.
+        this._tandaMik = new St.Icon({ style_class: 'memo-tanda-mik', icon_size: 12, visible: false,
+            icon_name: 'audio-input-microphone-symbolic', y_align: Clutter.ActorAlign.CENTER });
 
         this._isiPill.add_child(this._face.actor);
         this._isiPill.add_child(this._dot);
         this._isiPill.add_child(this._normal);
         this._isiPill.add_child(this._event);
         this._isiPill.add_child(this._mini);
+        this._isiPill.add_child(this._tandaMik);
 
         this._face.setBlinkingEnabled(true);
 
@@ -756,6 +760,20 @@ class Island {
         this._panel?.gerak(nama, opsi);
     }
 
+    // Status dari bin/memo-dengar.py: siaga | mendengar | mati | galat: ...
+    _segarkanMik() {
+        const st = (bacaTeks(`${SHM}/memo-dengar.status`) ?? '').trim();
+        if (st === this._statusMik)
+            return;
+        this._statusMik = st;
+        this._tandaMik.visible = st === 'siaga' || st === 'mendengar';
+        if (st === 'mendengar')
+            this._tandaMik.add_style_class_name('memo-tanda-mik-dengar');
+        else
+            this._tandaMik.remove_style_class_name('memo-tanda-mik-dengar');
+        this._panel?.segarkanMik(st);
+    }
+
     _acakIseng() {
         return ISENG_MIN_S + Math.floor(Math.random() * (ISENG_MAKS_S - ISENG_MIN_S + 1));
     }
@@ -764,6 +782,7 @@ class Island {
     // menunggu, oleng saat agen bekerja, dan sesekali gerak iseng saat diam.
     _detakGerak() {
         this._detik++;
+        this._segarkanMik();
         // Pengaman: mata di island hanya boleh hilang selagi Memo sungguh sedang
         // jalan-jalan di desktop. Kalau tidak (mode jalan mati), pulihkan.
         if (this._face.actor.opacity < 255 && !(this._hidup?.aktif && this._hidup?.diLuar)) {
@@ -816,6 +835,17 @@ class Island {
             ekspresi: this.expression,
         }, this._detikTidur))
             this._tidurkan();
+    }
+
+    // Perintah "Memo, makan/mandi/..." dari suara atau chat. False = ditolak
+    // (masih kenyang, tidak sakit, belum lahir).
+    rawat(nama) {
+        return this._panel.rawat(nama);
+    }
+
+    upahRawat(jenis) {
+        this._panel.simpanTargetData(upahRawat(this._panel.bacaTargetData(), jenis));
+        this.gerak('angguk', { partikel: 'koin', jumlah: 2 });
     }
 
     // Kabar dari plugin ikut menggerakkan Memo: pembayaran = lompat.

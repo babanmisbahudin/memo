@@ -99,7 +99,8 @@ Dikerjakan nanti saat fasenya tiba, bukan sekarang:
 
 ## Keputusan yang sudah diambil
 
-- **Push-to-talk, bukan wake word.** Wake word menuntut mikrofon menyala
+- **(Diganti 2026-12-17: Memo kini dipanggil dengan namanya, lihat [memo-dengar.md](memo-dengar.md).)**
+  **Push-to-talk, bukan wake word.** Wake word menuntut mikrofon menyala
   terus-menerus: boros baterai dan semua suara di ruangan ikut diproses.
 - **Suara TTS espeak-ng bahasa Indonesia.** Sudah tersedia tanpa instalasi apa
   pun. Terdengar robotik — justru cocok untuk maskot robot. Bisa diganti Piper

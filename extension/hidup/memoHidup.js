@@ -920,7 +920,10 @@ export class MemoHidup {
         const baru = beriMakan(this._hayat, jenis, Date.now());
         if (baru === this._hayat)
             return false;
+        const lapar = this._hayat.lapar >= 0.5;
         this._hayat = baru;
+        if (lapar)
+            this._upah('makan');
         if (this._hayat.lapar < 0.5)
             this._tanda.lapar = false;
         if (this.actor.visible)
@@ -931,9 +934,16 @@ export class MemoHidup {
         return true;
     }
 
+    // Koin upah merawat; gagal menyimpan koin tidak boleh menggagalkan perawatan.
+    _upah(jenis) {
+        this._aman(() => this._island.upahRawat(jenis));
+    }
+
     mandikan() {
         if (this._hayat.lahirMs === null || this._hayat.mati)
             return false;
+        if (this._hayat.kotor >= 0.6)
+            this._upah('mandi');
         this._hayat = mandikan(this._hayat);
         this._tanda.kotor = false;
         this._segarkanNoda();
@@ -948,6 +958,8 @@ export class MemoHidup {
     cebok() {
         if (this._hayat.lahirMs === null || this._hayat.mati)
             return false;
+        if (this._hayat.perluCebok)
+            this._upah('cebok');
         this._hayat = cebok(this._hayat);
         if (!this._rawat('cebok'))
             this._gerak.main('tepuk');
@@ -984,6 +996,7 @@ export class MemoHidup {
     obati() {
         if (!this._hayat.sakit)
             return false;
+        this._upah('obat');
         this._hayat = obati(this._hayat);
         this._gerak.partikel('obat', 1);
         this._gerak.main('bangun');
@@ -1353,10 +1366,27 @@ export class MemoHidup {
     _buangKotoran(a) {
         this._kotoranAktor = this._kotoranAktor.filter(x => x !== a);
         a.destroy();
+        if (this._hayat.kotoran > 0)
+            this._upah('kotoran');
         this._hayat = bersihkan(this._hayat, 1);
         if (this.actor.visible)
             this._gerak.main('angguk');
         this.simpan();
+    }
+
+    // Satu gumpal dibersihkan dari kamar di panel; kembaran di desktop ikut hilang.
+    bersihkanKotoran() {
+        if (!(this._hayat.kotoran > 0))
+            return false;
+        const a = this._kotoranAktor.at(-1);
+        if (a) {
+            this._buangKotoran(a);
+        } else {
+            this._upah('kotoran');
+            this._hayat = bersihkan(this._hayat, 1);
+            this.simpan();
+        }
+        return true;
     }
 
     // Makanan piksel jatuh di samping Memo, Memo mengunyah.

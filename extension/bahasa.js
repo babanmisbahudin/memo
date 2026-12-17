@@ -84,6 +84,8 @@ const INGGRIS = {
     'Tanya Memo…': 'Ask Memo…',
     lampir: 'attach',
     'Mendengarkan...': 'Listening...',
+    'Memo mendengarkan; klik untuk mematikan mikrofon': 'Memo is listening; click to turn the microphone off',
+    'Mikrofon Memo mati; klik untuk menyalakan': 'Memo microphone is off; click to turn it on',
     'Halo! Ketik pertanyaan, atau tekan mikrofon untuk bicara.':
         'Hello! Type a question or press the microphone to speak.',
     'Tulis tugas lalu tekan Enter…': 'Write a task and press Enter…',

@@ -642,6 +642,25 @@ k = ev("const i = memoUji.island(); const p = i._panel; p.simpanTargetData({...p
        "let ada = null; for (const kat of ['kepala', 'ekstra', 'mulut', 'warna', 'pola']) { for (let n = 0; n < 12 && !ada; n++) { s.geser(kat, 1); if (s.terkunci.length) ada = kat; } if (ada) break; } "
        "const dibeli = s.beli(); const sisa = p.bacaTargetData().koin; const hasil = [!!ada, dibeli, sisa < 999, s.terkunci.length, i.hidup.hayat.terbuka.length > 0]; s.dialog.close(); return hasil;")
 cek("Studio: item terkunci bisa dibeli dengan koin", k == [True, True, True, 0, True], k)
+# Saldo tampil di kartu Memo dan naik saat merawat.
+k = ev("const i = memoUji.island(); const p = i._panel; const h = i.hidup; p.simpanTargetData({...p.bacaTargetData(), koin: 10}); "
+       "h._hayat = {...h._hayat, lahirMs: h._hayat.lahirMs ?? Date.now(), mati: false, perluCebok: true}; h.cebok(); const a = p._memo.angkaKoin.text; h.cebok(); return [a, p._memo.angkaKoin.text];")
+cek("koin: saldo tampil, cebok +3 sekali saja", isinstance(k, list) and k[0].startswith("13 ") and k[1] == k[0], k)
+ev("const i = memoUji.island(); i.menu.open(); i._panel.pilihTab('beranda'); return true;"); time.sleep(1)
+potret("26-koin", (300, 0, 1000, 700))
+# Kotoran di kamar: klik gumpalnya (klik sungguhan) atau tombol bersihkan.
+ev("const i = memoUji.island(); const h = i.hidup; h._hayat = {...h._hayat, kotoran: 2}; i._panel.segarkanMemo(); return true;"); time.sleep(1)
+potret("27-kotoran", (300, 0, 1000, 700))
+k = ev("const Clutter = imports.gi.Clutter; const p = memoUji.island()._panel; const g = p._panggung; const [x, y] = g.get_transformed_position(); "
+       "const s = Clutter.get_default_backend().get_default_seat(); const m = s.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE); globalThis.mu = m; "
+       "const t = imports.gi.GLib.get_monotonic_time(); m.notify_absolute_motion(t, x + p._xKotoran(g.width, 0) + 12, y + g.height - 34); "
+       "m.notify_button(t + 1000, 1, Clutter.ButtonState.PRESSED); m.notify_button(t + 2000, 1, Clutter.ButtonState.RELEASED); return true;")
+time.sleep(1)
+k = ev("const i = memoUji.island(); const p = i._panel; return [i.hidup.hayat.kotoran, p._memo.bersih.visible];")
+cek("kamar: klik kotoran membersihkan satu gumpal", k == [1, True], k)
+k = ev("const i = memoUji.island(); const p = i._panel; p._memo.bersih.emit('clicked', 1); return [i.hidup.hayat.kotoran, p._memo.bersih.visible];")
+cek("kamar: tombol bersihkan membuang sisanya, lalu hilang", k == [0, False], k)
+ev("memoUji.island().menu.close(); return true;")
 # Jalan-jalan mati (Memo di rumah terus): kebutuhan & pup tetap berjalan, kamar bergerak.
 H2 = "const h = memoUji.island().hidup; "
 ev(H2 + "h.setAktif(false); return true;"); time.sleep(2.5)
@@ -676,6 +695,32 @@ for nama, i, x in (("mandi", 2, 20), ("cebok", 3, 7), ("tidur", 1, 80)):
     time.sleep(0.7)
     potret(f"23-{nama}", (300, 0, 1000, 700))
 ev("memoUji.island().menu.close(); return true;"); time.sleep(0.6)
+
+# Telinga Memo: perintah rawat lewat D-Bus, tanda siaga, dan sakelar mikrofon.
+def rawat(nama):
+    return subprocess.run(["gdbus", "call", "--session", "--dest", "org.himisbah.Robot", "--object-path", "/org/himisbah/Robot",
+                           "--method", "org.himisbah.Robot.Rawat", nama], env=env, capture_output=True, text=True).stdout.strip()
+ev("const h = memoUji.island().hidup; h._hayat = {...h._hayat, kotor: 0.9, sakit: false}; return true;")
+k = [rawat("mandi"), ev("return memoUji.island().hidup.hayat.kotor;")]
+cek("suara: Rawat mandi diterima dan Memo bersih", k[0] == "(true,)" and k[1] < 0.1, k)
+k = [rawat("obat"), rawat("terbang")]
+cek("suara: Rawat ditolak bila sehat / nama tak dikenal", k == ["(false,)", "(false,)"], k)
+MIK = "const i = memoUji.island(); const p = i._panel; return [i._tandaMik.visible, p._tombolMik.visible, p._tombolMik.has_style_class_name('memo-mik-nyala')];"
+cek("mikrofon: tanpa layanan tidak ada tanda/tombol", ev(MIK) == [False, False, False], ev(MIK))
+def status_mik(isi):
+    with open(f"{T}/shm/memo-dengar.status", "w") as f: f.write(isi)
+    time.sleep(2.2)
+    return ev(MIK)
+k = status_mik("siaga"); cek("mikrofon siaga: tanda dan tombol nyala", k == [True, True, True], k)
+ev("memoUji.island().menu.open(); memoUji.island()._panel.pilihTab('beranda'); return true;"); time.sleep(0.8)
+potret("24-mikrofon", (300, 0, 1000, 700))
+ev("memoUji.island()._panel._tombolMik.emit('clicked', 1); return true;")
+k = json.load(open(f"{T}/config/memo/dengar.json"))
+cek("sakelar mikrofon menulis konfigurasi mati", k == {"aktif": False}, k)
+ev("memoUji.island().menu.close(); return true;"); time.sleep(0.6)
+potret("25-island-siaga", (500, 0, 600, 60))
+k = status_mik("mati"); cek("mikrofon mati: tanda hilang, tombol tetap ada", k == [False, True, False], k)
+
 k = ev("return memoUji.island()._panel._kamarId;")
 cek("timer kamar berhenti saat panel ditutup", k == 0, k)
 log = open(f"{T}/shell.log", errors="ignore").read()

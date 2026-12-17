@@ -1,6 +1,6 @@
 // Uji koin (modul murni). Run: gjs -m tests/test-koin.js
-import { KOIN_HABIT, KOIN_LANGKAH, KOIN_TUGAS, belanja, catatHabit, kosongData, selesaikanCeklis, selesaikanLangkah,
-    tambahCeklis, tambahHabit, tambahJourney } from '../extension/habitPola.js';
+import { KOIN_HABIT, KOIN_LANGKAH, KOIN_RAWAT, KOIN_TUGAS, belanja, catatHabit, kosongData, selesaikanCeklis, selesaikanLangkah,
+    upahRawat, tambahCeklis, tambahHabit, tambahJourney } from '../extension/habitPola.js';
 
 let gagal = 0, lolos = 0;
 const cek = (label, syarat) => {
@@ -26,6 +26,10 @@ cek('batal lalu selesai lagi tidak dibayar ulang (langkah)', j.koin === KOIN_LAN
 let t = tambahCeklis(tambahJourney(kosongData(), 'j1', 'belajar', '', null, ['satu']), 'c1', 'satu', H,
     { journeyId: 'j1', langkahId: 'j1-1' });
 cek('tugas tertaut journey tidak dibayar dobel', selesaikanCeklis(t, 'c1').koin === KOIN_LANGKAH);
+
+for (const jenis of ['kotoran', 'cebok', 'mandi', 'makan', 'obat'])
+    cek(`merawat memberi koin (${jenis})`, upahRawat(kosongData(), jenis).koin === KOIN_RAWAT[jenis] && KOIN_RAWAT[jenis] > 0);
+cek('jenis rawat tak dikenal tidak dibayar', upahRawat(kosongData(), 'x').koin === 0);
 
 cek('belanja memotong koin', belanja({ ...kosongData(), koin: 50 }, 30).koin === 20);
 cek('koin kurang: tidak bisa belanja', belanja({ ...kosongData(), koin: 10 }, 30) === null);
